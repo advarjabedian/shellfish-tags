@@ -5,13 +5,15 @@ Everything below is done once. After that, every push to `main` deploys.
 ## 1. Create the services from the Blueprint
 
 1. Render dashboard: **New > Blueprint**, pick the `advarjabedian/shellfishtags` repository. Render
-   reads `render.yaml` and proposes: the web service `shellfish-tags`, the Postgres database
-   `shellfish-tags-db`, two cron jobs (closures every three hours, weekly digest on Mondays), and the
-   settings group `shellfish-tags-settings`.
+   reads `render.yaml` and proposes: the web service `shellfish-tags`, two cron jobs (closures every
+   three hours, weekly digest on Mondays), and the settings group `shellfish-tags-settings`. The
+   Postgres database `shellfishtags_prd` already exists (created by hand, Oregon); its tables were
+   created and the first closures recorded on 21 Nov 2026.
 2. Fill in the settings it asks for (all in the one group, shared by the web service and the jobs):
 
 | Setting | Value |
 |---|---|
+| `DATABASE_URL` | the database's **Internal** Database URL (Render > the database > Connect) |
 | `SITE_URL` | `https://shellfish-tags.onrender.com` (or the custom domain later), no trailing slash |
 | `ALLOWED_HOSTS` | `shellfish-tags.onrender.com` (comma-separate more hosts) |
 | `CSRF_TRUSTED_ORIGINS` | `https://shellfish-tags.onrender.com` |
@@ -34,7 +36,6 @@ In the web service's **Shell** tab:
 
 ```
 python manage.py createsuperuser      # your admin login, for /admin/
-python manage.py fetch_closures --no-alerts    # first closures baseline (the cron does this from then on)
 ```
 
 Then sign up at `/signup/` as a test business, or create one in `/admin/` (Company + Profile).
@@ -61,5 +62,5 @@ port 587 with TLS (defaults), user, password and `DEFAULT_FROM_EMAIL` (e.g.
 
 ## Costs (Render, estimates)
 
-Web service starter about $7 a month, Postgres basic about $6, the two cron jobs about $1 each a
+Web service starter about $7 a month, the Postgres database as chosen, the two cron jobs about $1 each a
 month at this schedule. R2 storage is pennies. Claude reading about 2 cents a tag.

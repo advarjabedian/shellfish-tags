@@ -1,4 +1,4 @@
-# Render Blueprint: the web app, its Postgres database, and two scheduled jobs.
+# Render Blueprint: the web app and two scheduled jobs. The Postgres database exists already.
 # Tag photos live in Cloudflare R2 (R2_* settings), not on a Render disk.
 # Settings marked sync: false are typed into the Render dashboard (see docs/deploy.md).
 
@@ -7,6 +7,10 @@ envVarGroups:
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.2
+      # The Postgres database shellfishtags_prd was created by hand in Render: paste its
+      # Internal Database URL here.
+      - key: DATABASE_URL
+        sync: false
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: SITE_URL
@@ -59,10 +63,6 @@ services:
     healthCheckPath: /closures/
     envVars:
       - fromGroup: shellfish-tags-settings
-      - key: DATABASE_URL
-        fromDatabase:
-          name: shellfish-tags-db
-          property: connectionString
 
   # Every three hours: fetch each state's closures, record changes, email alerts.
   - type: cron
@@ -74,10 +74,6 @@ services:
     startCommand: python manage.py fetch_closures
     envVars:
       - fromGroup: shellfish-tags-settings
-      - key: DATABASE_URL
-        fromDatabase:
-          name: shellfish-tags-db
-          property: connectionString
 
   # Mondays 14:00 UTC (6 am Pacific, 9 am Eastern): the weekly digest.
   - type: cron
@@ -89,11 +85,3 @@ services:
     startCommand: python manage.py send_weekly_digest
     envVars:
       - fromGroup: shellfish-tags-settings
-      - key: DATABASE_URL
-        fromDatabase:
-          name: shellfish-tags-db
-          property: connectionString
-
-databases:
-  - name: shellfish-tags-db
-    plan: basic-256mb
