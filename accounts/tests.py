@@ -211,7 +211,7 @@ class RealStripeEventTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
 
-@override_settings(CHARGING_ENABLED=False, EARLY_ACCESS_TAGS=3000, STRIPE_SECRET_KEY="sk_test_x",
+@override_settings(CHARGING_ENABLED=False, EARLY_ACCESS_TAGS=1000, STRIPE_SECRET_KEY="sk_test_x",
                    STRIPE_PRICE_DEALER="price_dealer")
 class EarlyAccessTests(TestCase):
     """Charging off: everyone reads free up to the early-access cap, and nothing can be bought."""
@@ -222,9 +222,9 @@ class EarlyAccessTests(TestCase):
 
     def test_every_company_is_on_early_access(self):
         self.assertEqual(plans.plan_for(self.company).key, plans.EARLY)
-        self.assertEqual(plans.remaining(self.company), 3000)
+        self.assertEqual(plans.remaining(self.company), 1000)
         self.company.plan = plans.DEALER
-        self.assertEqual(plans.plan_for(self.company).monthly_tags, 3000)
+        self.assertEqual(plans.plan_for(self.company).monthly_tags, 1000)
 
     def test_billing_page_offers_no_plans(self):
         page = self.client.get(reverse("billing"))
