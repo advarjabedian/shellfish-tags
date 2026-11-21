@@ -1,6 +1,7 @@
 """Settings for the shellfish tag app. Everything deployment-specific comes from the environment."""
 
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -115,8 +116,29 @@ STORAGES = {
     },
 }
 
-# Tag photos. On Render this is the persistent disk; photos are only ever served behind the login.
+# Tag photos. Locally they go in media/; in production in Cloudflare R2 (S3-compatible) when the
+# R2_* settings are present, under R2_PREFIX in the bucket. Either way photos are private: they are
+# never given a public URL, and the app serves them only to logged-in users of the same business.
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+R2_ACCOUNT_ID = os.environ.get("R2_ACCOUNT_ID", "")
+R2_BUCKET = os.environ.get("R2_BUCKET", "")
+R2_PREFIX = os.environ.get("R2_PREFIX", "shellfish-tags").strip("/")
+if R2_ACCOUNT_ID and R2_BUCKET and "test" not in sys.argv[1:2]:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "access_key": os.environ.get("R2_ACCESS_KEY_ID", ""),
+            "secret_key": os.environ.get("R2_SECRET_ACCESS_KEY", ""),
+            "bucket_name": R2_BUCKET,
+            "endpoint_url": f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
+            "region_name": "auto",
+            "signature_version": "s3v4",
+            "location": R2_PREFIX,
+            "default_acl": None,
+            "querystring_auth": True,
+            "file_overwrite": False,
+        },
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

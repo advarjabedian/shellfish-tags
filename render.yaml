@@ -1,3 +1,53 @@
+# Render Blueprint: the web app, its Postgres database, and two scheduled jobs.
+# Tag photos live in Cloudflare R2 (R2_* settings), not on a Render disk.
+# Settings marked sync: false are typed into the Render dashboard (see docs/deploy.md).
+
+envVarGroups:
+  - name: shellfish-tags-settings
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: SITE_URL
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TAG_READER_EFFORT
+        value: medium
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PREFIX
+        value: shellfish-tags
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: MAIL_POSTAL_ADDRESS
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_RESTAURANT
+        sync: false
+      - key: STRIPE_PRICE_DEALER
+        sync: false
+
 services:
   - type: web
     name: shellfish-tags
@@ -6,27 +56,43 @@ services:
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --no-input
     preDeployCommand: python manage.py migrate --no-input
     startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
-    disk:
-      name: tag-photos
-      mountPath: /var/data
-      sizeGB: 5
+    healthCheckPath: /closures/
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.13.2
-      - key: MEDIA_ROOT
-        value: /var/data/media
-      - key: DJANGO_SECRET_KEY
-        generateValue: true
+      - fromGroup: shellfish-tags-settings
       - key: DATABASE_URL
         fromDatabase:
           name: shellfish-tags-db
           property: connectionString
-      - key: ALLOWED_HOSTS
-        sync: false
-      - key: CSRF_TRUSTED_ORIGINS
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
+
+  # Every three hours: fetch each state's closures, record changes, email alerts.
+  - type: cron
+    name: shellfish-tags-fetch-closures
+    runtime: python
+    plan: starter
+    schedule: "0 */3 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py fetch_closures
+    envVars:
+      - fromGroup: shellfish-tags-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shellfish-tags-db
+          property: connectionString
+
+  # Mondays 14:00 UTC (6 am Pacific, 9 am Eastern): the weekly digest.
+  - type: cron
+    name: shellfish-tags-weekly-digest
+    runtime: python
+    plan: starter
+    schedule: "0 14 * * 1"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py send_weekly_digest
+    envVars:
+      - fromGroup: shellfish-tags-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shellfish-tags-db
+          property: connectionString
 
 databases:
   - name: shellfish-tags-db
