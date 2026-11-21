@@ -5,7 +5,7 @@
 <div class="card narrow" style="max-width:560px">
   <h1>Add tags</h1>
   {% if allowance == 0 %}
-  <ul class="messages"><li class="warning">This month's {{ plan.monthly_tags }} tags are used up. <a href="{% url 'billing' %}">Change plan</a> to keep reading.</li></ul>
+  <ul class="messages"><li class="warning">This month's {{ plan.monthly_tags }} tags are used up. {% if plan.key == "early" %}Get in touch and we will raise it.{% else %}<a href="{% url 'billing' %}">Change plan</a> to keep reading.{% endif %}</li></ul>
   {% endif %}
   <form method="post" enctype="multipart/form-data" id="upload-form">{% csrf_token %}
     {{ form.non_field_errors }}

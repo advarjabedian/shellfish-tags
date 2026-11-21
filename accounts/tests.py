@@ -26,7 +26,7 @@ def photos(n, start=0):
             for i in range(start, start + n)]
 
 
-@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True)
+@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True, CHARGING_ENABLED=True)
 class AllowanceTests(TestCase):
     def setUp(self):
         self.user, self.company = make_login()
@@ -86,7 +86,7 @@ class AllowanceTests(TestCase):
         self.assertEqual(self.client.get(reverse("tags:batch", args=[batch])).status_code, 404)
 
 
-@override_settings(STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_x",
+@override_settings(CHARGING_ENABLED=True, STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_x",
                    STRIPE_PRICE_DEALER="price_dealer", STRIPE_PRICE_RESTAURANT="price_rest")
 class StripeTests(TestCase):
     def setUp(self):
@@ -161,7 +161,7 @@ class StripeTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
 
-@override_settings(STRIPE_SECRET_KEY="rk_test_x", STRIPE_WEBHOOK_SECRET="whsec_real_test")
+@override_settings(CHARGING_ENABLED=True, STRIPE_SECRET_KEY="rk_test_x", STRIPE_WEBHOOK_SECRET="whsec_real_test")
 class RealStripeEventTests(TestCase):
     """Signed with the real library and parsed by it: Stripe objects, not dicts."""
 
@@ -209,3 +209,32 @@ class RealStripeEventTests(TestCase):
         response = self.client.post(reverse("stripe_webhook"), data="{}", content_type="application/json",
                                     HTTP_STRIPE_SIGNATURE="t=1,v1=bad")
         self.assertEqual(response.status_code, 400)
+
+
+@override_settings(CHARGING_ENABLED=False, EARLY_ACCESS_TAGS=3000, STRIPE_SECRET_KEY="sk_test_x",
+                   STRIPE_PRICE_DEALER="price_dealer")
+class EarlyAccessTests(TestCase):
+    """Charging off: everyone reads free up to the early-access cap, and nothing can be bought."""
+
+    def setUp(self):
+        self.user, self.company = make_login()
+        self.client.force_login(self.user)
+
+    def test_every_company_is_on_early_access(self):
+        self.assertEqual(plans.plan_for(self.company).key, plans.EARLY)
+        self.assertEqual(plans.remaining(self.company), 3000)
+        self.company.plan = plans.DEALER
+        self.assertEqual(plans.plan_for(self.company).monthly_tags, 3000)
+
+    def test_billing_page_offers_no_plans(self):
+        page = self.client.get(reverse("billing"))
+        self.assertContains(page, "Early access")
+        self.assertNotContains(page, "$99 a month")
+        self.assertNotContains(page, reverse("billing_checkout"))
+        self.assertContains(page, "Checking tags")
+
+    def test_checkout_is_refused(self):
+        with mock.patch("accounts.billing.client") as fake:
+            response = self.client.post(reverse("billing_checkout"), {"plan": "dealer"})
+        fake.assert_not_called()
+        self.assertRedirects(response, reverse("billing"))

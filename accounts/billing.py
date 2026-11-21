@@ -47,6 +47,7 @@ def billing_page(request):
         "plans": [PLANS[k] for k in ("free", *PAID)
                   if k == "free" or PLANS[k].stripe_price or k == plan.key or not enabled()],
         "enabled": enabled(),
+        "charging": settings.CHARGING_ENABLED,
     })
 
 
@@ -54,7 +55,7 @@ def billing_page(request):
 @require_POST
 def checkout(request):
     plan = PLANS.get(request.POST.get("plan", ""))
-    if not enabled() or not plan or plan.key not in PAID or not plan.stripe_price:
+    if not settings.CHARGING_ENABLED or not enabled() or not plan or plan.key not in PAID or not plan.stripe_price:
         messages.error(request, "That plan cannot be bought online yet.")
         return redirect("billing")
     company = request.company

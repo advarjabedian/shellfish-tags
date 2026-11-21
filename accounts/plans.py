@@ -43,8 +43,18 @@ def month_start(now=None):
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+EARLY = "early"
+
+
+def early_access():
+    return Plan(EARLY, "Early access", settings.EARLY_ACCESS_TAGS, "Free while we get started")
+
+
 def plan_for(company):
-    """The plan in force: a paid plan only while its subscription is active (or set by staff)."""
+    """The plan in force: a paid plan only while its subscription is active (or set by staff).
+    With charging off, everyone is on early access whatever plan is stored."""
+    if not settings.CHARGING_ENABLED:
+        return early_access()
     plan = PLANS.get(company.plan, PLANS[FREE])
     if plan.key in PAID and company.stripe_subscription_id and company.subscription_status not in ACTIVE_STATUSES:
         return PLANS[FREE]

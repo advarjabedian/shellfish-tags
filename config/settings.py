@@ -181,6 +181,11 @@ TAG_RETENTION_DAYS = 90
 MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
 
 # --- Billing (Stripe) -----------------------------------------------------------------------
+# Charging is off while the first dealers are signed up: every company is on "Early access",
+# free, reading up to EARLY_ACCESS_TAGS a month (a cap that bounds the AI cost, about 2 cents a
+# tag), and no plans or checkout are offered. CHARGING_ENABLED=1 brings back plans and Stripe.
+CHARGING_ENABLED = env_bool("CHARGING_ENABLED", False)
+EARLY_ACCESS_TAGS = int(os.environ.get("EARLY_ACCESS_TAGS", "3000"))
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_PRICE_RESTAURANT = os.environ.get("STRIPE_PRICE_RESTAURANT", "")

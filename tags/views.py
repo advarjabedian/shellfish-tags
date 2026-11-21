@@ -69,7 +69,8 @@ def upload(request):
             messages.warning(
                 request,
                 f"{over} photo{'s' if over != 1 else ''} not read: this month's allowance "
-                f"({plans.plan_for(request.company).monthly_tags} tags) is used up. See Plan and billing.",
+                f"({plans.plan_for(request.company).monthly_tags} tags) is used up. "
+                + ("See Plan and billing." if settings.CHARGING_ENABLED else "Get in touch and we will raise it."),
             )
             photos = photos[:allowance]
         for photo in photos:
