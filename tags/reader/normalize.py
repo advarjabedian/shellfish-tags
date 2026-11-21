@@ -105,9 +105,17 @@ def comparable(key, value):
         return parsed.isoformat() if parsed else _squash(value)
     if kind == STATE:
         return _squash(clean_state(value))
-    if kind in (CERT, QUANTITY):
-        return _squash(value)
+    if kind == CERT:
+        return cert_key(value)
     return _squash(value)
+
+
+_CERT_LABELS = re.compile(r"\b(certificate|certification|cert|no|number|num|shipper|dealer|reshipper)\b\.?|#", re.I)
+
+
+def cert_key(value):
+    """A certificate number with label words removed: "WA CERT. #1342SS" and "WA 1342SS" agree."""
+    return _squash(_CERT_LABELS.sub(" ", _plain(value)))
 
 
 def _words(text):

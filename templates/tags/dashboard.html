@@ -26,7 +26,7 @@
     <td>{{ scan.species|default:"—" }}</td>
     <td>{{ scan.harvest_area|default:"—" }}{% if scan.harvest_state %}, {{ scan.harvest_state }}{% endif %}</td>
     <td>{{ scan.harvest_date|date:"m/d/Y"|default:"—" }}</td>
-    <td><span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span></td>
+    <td><span class="pill {{ scan.status }}">{{ scan.status_label }}</span></td>
     <td><a href="{% url 'tags:scan' scan.pk %}">Check</a></td>
   </tr>
   {% endfor %}

@@ -34,7 +34,7 @@
     <td>{{ scan.harvest_date|date:"m/d/Y" }}</td>
     <td>{{ scan.dealer_cert }}</td>
     <td>{{ scan.supplier }}</td>
-    <td><span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span>{% if scan.status == "confirmed" and scan.missing_fields %} <span class="pill failed" title="Missing: {{ scan.missing_fields|join:', ' }}">incomplete</span>{% endif %}</td>
+    <td><span class="pill {{ scan.status }}">{{ scan.status_label }}</span>{% if scan.status == "confirmed" and scan.missing_fields %} <span class="pill failed" title="Missing: {{ scan.missing_fields|join:', ' }}">incomplete</span>{% endif %}</td>
     <td>{% if scan.can_discard_tag %}<span class="muted">past 90 days</span>
         {% elif scan.retain_until %}keep until {{ scan.retain_until|date:"m/d/Y" }}
         {% else %}<form class="inline" method="post" action="{% url 'tags:mark_emptied' scan.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn small secondary">Emptied today</button></form>{% endif %}</td>

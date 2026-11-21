@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass
 
 from tags.models import TagScan
-from tags.reader.normalize import clean_state
+from tags.reader.normalize import cert_key, clean_state
 
 MATCH, POSSIBLE = "match", "possible"
 
@@ -49,7 +49,7 @@ def area_matches(recall_area, tag_area):
 
 
 def cert_matches(recall_cert, tag_cert):
-    a, b = _squash(recall_cert), _squash(tag_cert)
+    a, b = cert_key(recall_cert), cert_key(tag_cert)
     return bool(a and b and a == b)
 
 

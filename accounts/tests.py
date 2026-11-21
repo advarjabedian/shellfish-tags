@@ -63,7 +63,7 @@ class AllowanceTests(TestCase):
         self.assertTrue(batch)
         self.assertRedirects(response, reverse("tags:batch", args=[batch]))
         self.assertContains(response, "3 tags added")
-        self.assertContains(response, "3 to check")
+        self.assertContains(response, "3 need checking")
         csv_text = self.client.get(reverse("tags:log") + f"?batch={batch}&format=csv").content.decode("utf-8-sig")
         self.assertEqual(len(csv_text.strip().splitlines()), 4)
 

@@ -11,12 +11,12 @@
     <div class="field">
       <label>Tag photos</label>
       <div class="actions" style="margin-top:0">
-        <label class="btn" for="camera">Take photos</label>
+        <label class="btn" for="camera" id="camera-label">Take a photo</label>
         <label class="btn secondary" for="library">Choose photos</label>
       </div>
       <input type="file" id="camera" accept="image/*" capture="environment" hidden>
       <input type="file" name="photos" id="library" accept="image/*" multiple hidden>
-      <div class="help">One tag per photo, filling the frame, in good light. Take as many as you like, then press "Read these tags".</div>
+      <div class="help">One tag per photo, filling the frame, in good light. Each photo is added below: take as many as you like, or choose several at once from your photos, then press "Read these tags".</div>
       <div id="picked" class="thumbs"></div>
       {{ form.photos.errors }}
     </div>
@@ -59,6 +59,7 @@
       box.append(img, del); picked.appendChild(box);
     });
     submit.disabled = files.length === 0;
+    document.getElementById("camera-label").textContent = files.length ? "Take another photo" : "Take a photo";
     submit.textContent = files.length ? "Read these " + files.length + " tag" + (files.length === 1 ? "" : "s") : "Read these tags";
   }
   function add(input) {

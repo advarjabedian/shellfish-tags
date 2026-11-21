@@ -1,0 +1,106 @@
+import shutil
+import tempfile
+from datetime import date
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from recalls.matching import cert_matches
+from tags.models import TagScan
+from tags.reader import FAKE_READING, Reading
+from tags.reader.normalize import clean_reading, same
+
+from .helpers import make_login, photo_bytes
+
+MEDIA = tempfile.mkdtemp(prefix="shellfish-auto-test-")
+
+
+def tearDownModule():
+    shutil.rmtree(MEDIA, ignore_errors=True)
+
+
+def reading(**changes):
+    raw = {**FAKE_READING, "species": "Oysters", "uncertain_fields": [], **changes}
+    cleaned = clean_reading(raw)
+    return Reading(tag_type=cleaned["tag_type"], fields=cleaned["fields"], uncertain=cleaned["uncertain"], model="m")
+
+
+@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True)
+class AutoConfirmTests(TestCase):
+    def setUp(self):
+        self.user, self.company = make_login()
+        self.client.force_login(self.user)
+
+    def upload(self, *readings):
+        files = [SimpleUploadedFile(f"t{i}.jpg", photo_bytes((i * 40, 20, 90)), "image/jpeg") for i in range(len(readings))]
+        with mock.patch("tags.jobs.reader.read", side_effect=list(readings)):
+            return self.client.post(reverse("tags:upload"), {"photos": files, "received_on": "2026-11-20"}, follow=True)
+
+    def test_a_reading_with_no_doubts_is_confirmed_without_a_person(self):
+        self.upload(reading())
+        scan = TagScan.objects.get()
+        self.assertEqual((scan.status, scan.auto_confirmed, scan.confirmed_by), (TagScan.CONFIRMED, True, None))
+        self.assertEqual(scan.status_label, "Read, no doubts")
+
+    def test_doubts_send_a_tag_for_checking(self):
+        cases = {
+            "hard to read": reading(uncertain_fields=["harvest_area"]),
+            "missing certificate": reading(dealer_cert=""),
+            "unknown kind of tag": reading(tag_type="unknown"),
+            "harvested after receiving": reading(harvest_date="2026-11-25"),
+            "final before harvest": reading(final_harvest_date="2026-11-10"),
+            "harvested long before": reading(harvest_date="2026-08-01"),
+        }
+        for name, r in cases.items():
+            with self.subTest(name):
+                TagScan.objects.all().delete()
+                self.upload(r)
+                scan = TagScan.objects.get()
+                self.assertEqual(scan.status, TagScan.READ)
+                self.assertTrue(scan.doubts())
+
+    def test_the_batch_page_counts_both_kinds_and_checks_only_the_doubtful(self):
+        response = self.upload(reading(), reading(uncertain_fields=["lot_number"]))
+        self.assertContains(response, "1 read with no doubts")
+        self.assertContains(response, "1 need checking")
+        doubtful = TagScan.objects.get(status=TagScan.READ)
+        self.assertContains(response, reverse("tags:scan", args=[doubtful.pk]))
+
+    def test_a_business_can_check_every_tag_itself(self):
+        self.client.post(reverse("company_settings"), {})
+        self.company.refresh_from_db()
+        self.assertFalse(self.company.auto_confirm)
+        self.upload(reading())
+        self.assertEqual(TagScan.objects.get().status, TagScan.READ)
+        self.client.post(reverse("company_settings"), {"auto_confirm": "1"})
+        self.company.refresh_from_db()
+        self.assertTrue(self.company.auto_confirm)
+
+    def test_a_person_confirming_an_auto_confirmed_tag_takes_it_over(self):
+        self.upload(reading())
+        scan = TagScan.objects.get()
+        data = {**scan.field_values(), "tag_type": scan.tag_type, "received_on": "2026-11-20", "supplier": "",
+                "invoice_ref": "", "emptied_on": "", "notes": "", "action": "confirm"}
+        self.client.post(reverse("tags:scan", args=[scan.pk]), data)
+        scan.refresh_from_db()
+        self.assertEqual((scan.auto_confirmed, scan.confirmed_by), (False, self.user))
+
+    def test_auto_confirmed_tags_do_not_count_as_checked_in_accuracy(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        self.upload(reading())
+        out = StringIO()
+        call_command("score_confirmed", stdout=out)
+        self.assertIn("No confirmed tags", out.getvalue())
+
+
+class CertificateTests(TestCase):
+    def test_label_words_do_not_stop_certificates_agreeing(self):
+        self.assertTrue(same("dealer_cert", "WA 1342SS", "WA CERT. #1342SS"))
+        self.assertTrue(same("dealer_cert", "CA-398-SS", "Reshipper# CA-398-SS"))
+        self.assertTrue(cert_matches("NY-780-SS", "Cert #: NY-780-SS"))
+        self.assertFalse(cert_matches("WA-0046-SP", "WA-0045-SP"))
+        self.assertFalse(same("dealer_cert", "NJ 1 SS", "NJ 11 SS"))

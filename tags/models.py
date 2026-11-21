@@ -87,6 +87,8 @@ class TagScan(models.Model):
     output_tokens = models.PositiveIntegerField(default=0)
     read_seconds = models.FloatField(default=0)
 
+    # True when confirmed without a person: the reader had no doubts and the record passed the checks.
+    auto_confirmed = models.BooleanField(default=False)
     confirmed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -125,6 +127,29 @@ class TagScan(models.Model):
         self.read_seconds = reading.seconds
         self.status = self.READ
         self.error = ""
+
+    def doubts(self):
+        """Reasons a person should check this reading; empty when it can be confirmed on its own."""
+        reasons = []
+        if self.uncertain_fields:
+            reasons.append("parts of the tag were hard to read")
+        if self.missing_fields:
+            reasons.append("required fields are missing")
+        if self.tag_type == tag_fields.UNKNOWN:
+            reasons.append("the kind of tag is unclear")
+        if self.harvest_date and self.received_on and self.harvest_date > self.received_on:
+            reasons.append("the harvest date is after the day it was received")
+        if self.harvest_date and self.final_harvest_date and self.final_harvest_date < self.harvest_date:
+            reasons.append("the final harvest date is before the harvest date")
+        if self.harvest_date and self.received_on and (self.received_on - self.harvest_date).days > 60:
+            reasons.append("the harvest date is more than 60 days before receiving")
+        return reasons
+
+    @property
+    def status_label(self):
+        if self.status == self.CONFIRMED and self.auto_confirmed:
+            return "Read, no doubts"
+        return self.get_status_display()
 
     # --- what the rules ask ----------------------------------------------------------------
 

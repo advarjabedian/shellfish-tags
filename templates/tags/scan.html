@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ scan }}{% endblock %}
 {% block content %}
-<h1>{{ scan.species|default:"Tag" }} <span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span></h1>
+<h1>{{ scan.species|default:"Tag" }} <span class="pill {{ scan.status }}">{{ scan.status_label }}</span></h1>
 
 {% for recall, hit in recall_hits %}
 <ul class="messages"><li class="error">{% if hit.strength == "match" %}This tag matches{% else %}This tag cannot be ruled out of{% endif %}

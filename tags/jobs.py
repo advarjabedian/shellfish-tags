@@ -9,6 +9,7 @@ import threading
 
 from django.conf import settings
 from django.db import close_old_connections
+from django.utils import timezone
 
 from . import reader
 from .models import TagScan
@@ -40,6 +41,9 @@ def read_scan(scan_id):
         with scan.photo.open("rb") as handle:
             reading = reader.read(handle.read())
         scan.apply_reading(reading)
+        if scan.company.auto_confirm and not scan.doubts():
+            scan.status, scan.auto_confirmed = TagScan.CONFIRMED, True
+            scan.confirmed_at, scan.confirmed_by = timezone.now(), None
     except reader.ReaderError as exc:
         scan.status, scan.error = TagScan.FAILED, str(exc)
     except Exception:

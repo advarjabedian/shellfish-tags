@@ -27,4 +27,14 @@
 </div>
 {% if not enabled %}<p class="muted">Online payment is not set up yet. To change plans, contact us.</p>{% endif %}
 <p class="muted">The first month of a paid plan is refunded in full if you ask.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Checking tags</h2>
+  <form method="post" action="{% url 'company_settings' %}">{% csrf_token %}
+    <label style="font-weight:400"><input type="checkbox" name="auto_confirm" value="1"{% if company.auto_confirm %} checked{% endif %}>
+      Confirm tags the reader read with no doubts, so only doubtful tags are shown for checking</label>
+    <p class="muted">Turn this off to check every tag yourself.</p>
+    <button class="btn small secondary" type="submit">Save</button>
+  </form>
+</div>
 {% endblock %}

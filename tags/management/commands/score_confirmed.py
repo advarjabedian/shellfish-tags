@@ -23,7 +23,8 @@ class Command(BaseCommand):
         parser.add_argument("--since", help="Only tags confirmed on or after this date (YYYY-MM-DD).")
 
     def handle(self, *args, **opts):
-        scans = TagScan.objects.filter(status=TagScan.CONFIRMED).exclude(ai_fields={})
+        # Tags confirmed automatically were never checked by a person, so they prove nothing here.
+        scans = TagScan.objects.filter(status=TagScan.CONFIRMED, auto_confirmed=False).exclude(ai_fields={})
         if opts["company"]:
             scans = scans.filter(company_id=opts["company"])
         since = parse_date(opts["since"])

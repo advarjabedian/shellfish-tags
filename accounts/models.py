@@ -13,6 +13,10 @@ class Company(models.Model):
     state = models.CharField("State", max_length=2, blank=True, help_text="Two-letter code, e.g. CA")
     cert_number = models.CharField("Shellfish certificate number", max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    auto_confirm = models.BooleanField(
+        "Confirm tags read with no doubts", default=True,
+        help_text="When off, a person checks every tag.",
+    )
 
     # Billing. Stripe is the source of truth; the webhook keeps these in step. Staff may set a
     # plan by hand (with no subscription ID) for a pilot.

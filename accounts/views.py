@@ -49,3 +49,11 @@ def business_setup(request):
             return redirect(nxt)
         return redirect("tags:dashboard")
     return render(request, "accounts/business_setup.html", {"form": form})
+
+
+@company_required
+def company_settings(request):
+    if request.method == "POST":
+        request.company.auto_confirm = request.POST.get("auto_confirm") == "1"
+        request.company.save(update_fields=["auto_confirm"])
+    return redirect("billing")

@@ -112,6 +112,8 @@ def batch_detail(request, batch):
     if not scans:
         raise Http404("No such batch.")
     counts = {status: sum(s.status == status for s in scans) for status, _ in TagScan.STATUSES}
+    counts["auto"] = sum(s.auto_confirmed for s in scans if s.status == TagScan.CONFIRMED)
+    counts["by_person"] = counts[TagScan.CONFIRMED] - counts["auto"]
     first_to_check = next((s for s in scans if s.status == TagScan.READ), None)
     return render(request, "tags/batch.html", {
         "batch": batch, "scans": scans, "counts": counts, "first_to_check": first_to_check,
@@ -130,15 +132,15 @@ def scan_detail(request, pk):
             messages.success(request, "The tag was deleted.")
             return redirect("tags:log")
         if action == "reread":
-            scan.status, scan.error = TagScan.WAITING, ""
-            scan.save(update_fields=["status", "error"])
+            scan.status, scan.error, scan.auto_confirmed = TagScan.WAITING, "", False
+            scan.save(update_fields=["status", "error", "auto_confirmed"])
             jobs.run(jobs.read_scan, scan.pk)
             return redirect("tags:scan", pk=scan.pk)
         form = ScanForm(request.POST, instance=scan)
         if form.is_valid():
             scan = form.save(commit=False)
             if action == "confirm":
-                scan.status = TagScan.CONFIRMED
+                scan.status, scan.auto_confirmed = TagScan.CONFIRMED, False
                 scan.confirmed_by, scan.confirmed_at = request.user, timezone.now()
             elif scan.status in (TagScan.FAILED, TagScan.WAITING):
                 # Typed in by hand after a failed read: it now needs checking like any other.
