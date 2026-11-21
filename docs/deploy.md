@@ -30,6 +30,41 @@ Everything below is done once. After that, every push to `main` deploys.
 
 3. Apply. The first deploy installs, migrates and starts. Open `https://shellfish-tags.onrender.com/closures/`.
 
+### Or without a Blueprint: create each service by hand
+
+A Blueprint only saves clicks: Render reads `render.yaml` and creates everything in it at once.
+Creating the services by hand gives the same result.
+
+**First, a settings group** (so the web service and the two jobs share one copy of the settings):
+Render > **Environment Groups** > **New Environment Group**, name `shellfish-tags-settings`. Add
+every setting from the table above, plus `PYTHON_VERSION` = `3.13.2`, `TAG_READER_EFFORT` =
+`medium`, `R2_PREFIX` = `shellfish-tags`, and `DJANGO_SECRET_KEY` (click **Generate**).
+
+**The web service:** **New > Web Service** > connect GitHub > `advarjabedian/shellfishtags`.
+
+| Field | Value |
+|---|---|
+| Name | `shellfish-tags` |
+| Region | Oregon (the database's region, so the internal URL works) |
+| Branch | `main` |
+| Runtime | Python 3 |
+| Build Command | `pip install -r requirements.txt && python manage.py collectstatic --no-input` |
+| Pre-Deploy Command (Advanced) | `python manage.py migrate --no-input` |
+| Start Command | `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` |
+| Instance type | Starter |
+| Health Check Path (Advanced) | `/closures/` |
+| Environment | **Link** the `shellfish-tags-settings` group |
+
+**The two scheduled jobs:** **New > Cron Job**, same repository and branch, Oregon, Python 3,
+Build Command `pip install -r requirements.txt`, link the same settings group:
+
+| Name | Schedule | Command |
+|---|---|---|
+| `shellfish-tags-fetch-closures` | `0 */3 * * *` | `python manage.py fetch_closures` |
+| `shellfish-tags-weekly-digest` | `0 14 * * 1` | `python manage.py send_weekly_digest` |
+
+Schedules are in UTC: every three hours, and Mondays at 6 am Pacific.
+
 ## 2. First login and first data
 
 In the web service's **Shell** tab:
