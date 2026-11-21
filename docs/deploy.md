@@ -52,7 +52,7 @@ every setting from the table above, plus `PYTHON_VERSION` = `3.13.2`, `TAG_READE
 | Pre-Deploy Command (Advanced) | `python manage.py migrate --no-input` |
 | Start Command | `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` |
 | Instance type | Starter |
-| Health Check Path (Advanced) | `/closures/` |
+| Health Check Path (Advanced) | `/healthz` |
 | Environment | **Link** the `shellfish-tags-settings` group |
 
 **The two scheduled jobs:** **New > Cron Job**, same repository and branch, Oregon, Python 3,
