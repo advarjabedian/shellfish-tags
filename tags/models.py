@@ -61,6 +61,7 @@ class TagScan(models.Model):
     species = models.CharField(max_length=200, blank=True)
     quantity = models.CharField(max_length=80, blank=True)
     harvest_date = models.DateField(null=True, blank=True, db_index=True)
+    final_harvest_date = models.DateField(null=True, blank=True)
     harvest_time = models.CharField(max_length=80, blank=True)
     harvest_state = models.CharField(max_length=40, blank=True, db_index=True)
     harvest_area = models.CharField(max_length=200, blank=True)

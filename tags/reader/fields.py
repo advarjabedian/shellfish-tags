@@ -43,9 +43,16 @@ FIELDS = (
     ),
     Field(
         "harvest_date", "Harvest date", DATE, describe=(
-            "The date of harvest as YYYY-MM-DD. US tags write month first (03/04/2026 is March 4)."
+            "The date of harvest as YYYY-MM-DD. US tags write month first (03/04/2026 is March 4). "
+            "When the tag shows an original and a final harvest date, this is the original one."
         ),
         required_on=(HARVESTER, DEALER),
+    ),
+    Field(
+        "final_harvest_date", "Final harvest date", DATE, describe=(
+            "For shellfish that were wet-stored or relayed, the final harvest date (the date taken "
+            "out of wet storage) as YYYY-MM-DD, when the tag shows one separately."
+        ),
     ),
     Field(
         "harvest_time", "Harvest time", describe=(

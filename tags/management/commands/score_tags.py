@@ -25,7 +25,13 @@ class Command(BaseCommand):
         for name in ("truth", "results"):
             if not Path(opts[name]).exists():
                 raise CommandError(f"{opts[name]} does not exist.")
-        truth = {row["file"]: row for row in evalkit.read_csv(opts["truth"])}
+        truth_rows = evalkit.read_csv(opts["truth"])
+        columns = set(truth_rows[0]) if truth_rows else set()
+        # An answer sheet from the review page marks each tag; only checked ones are truth.
+        if "status" in columns:
+            truth_rows = [r for r in truth_rows if r.get("status") == "checked"]
+        truth = {row["file"]: row for row in truth_rows}
+        fields = [k for k in evalkit.FIELD_KEYS if k in columns]
         results = evalkit.read_csv(opts["results"])
         # A later row for the same photo and model replaces an earlier one (a retried read).
         latest = {(row["file"], row["model"]): row for row in results}
@@ -34,7 +40,8 @@ class Command(BaseCommand):
         if not pairs:
             raise CommandError("No photo appears in both files. Check the 'file' column in each.")
 
-        scores, mismatches = evalkit.score(pairs)
+        scores, mismatches = evalkit.score(pairs, fields)
+        self.stdout.write(f"Scoring {len(truth)} checked tag(s) on {len(fields)} field(s).\n")
         self.stdout.write(evalkit.report(scores))
         if unscored:
             self.stdout.write(self.style.WARNING(

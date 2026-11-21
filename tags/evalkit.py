@@ -84,7 +84,7 @@ class ModelScore:
     input_tokens: int = 0
     output_tokens: int = 0
     seconds: float = 0.0
-    fields: dict = field(default_factory=lambda: {k: FieldScore() for k in FIELD_KEYS})
+    fields: dict = field(default_factory=dict)
 
     def total(self):
         out = FieldScore()
@@ -94,14 +94,16 @@ class ModelScore:
         return out
 
 
-def score(pairs):
+def score(pairs, fields=FIELD_KEYS):
     """Score readings against truth.
 
     `pairs` yields (model, truth, reading) where truth and reading are dicts keyed by field
     (reading may also carry 'error', 'tag_type', 'uncertain', token counts and seconds).
+    Only `fields` are scored: an answer sheet that does not cover a field says nothing about it.
     Returns ({model: ModelScore}, [mismatch rows]).
     """
-    scores, mismatches = defaultdict(ModelScore), []
+    fields = [k for k in FIELD_KEYS if k in set(fields)]
+    scores, mismatches = defaultdict(lambda: ModelScore(fields={k: FieldScore() for k in fields})), []
     for model, truth, reading in pairs:
         ms = scores[model]
         ms.tags += 1
@@ -116,7 +118,7 @@ def score(pairs):
         if isinstance(uncertain, str):
             uncertain = [u for u in uncertain.split(";") if u]
         all_right = True
-        for key in FIELD_KEYS:
+        for key in fields:
             want, got = str(truth.get(key) or "").strip(), str(reading.get(key) or "").strip()
             fs = ms.fields[key]
             problem = None
@@ -178,8 +180,7 @@ def report(scores):
         lines.append("")
         lines.append(f"  {'Field':<38}{'on tag':>7}{'right':>7}{'accuracy':>10}{'blank':>7}"
                      f"{'absent':>8}{'invented':>10}")
-        for key in FIELD_KEYS:
-            fs = ms.fields[key]
+        for key, fs in ms.fields.items():
             lines.append(f"  {BY_KEY[key].label:<38}{fs.present:>7}{fs.right:>7}{_pct(fs.accuracy):>10}"
                          f"{fs.blank_when_present:>7}{fs.absent:>8}{fs.invented:>10}")
         lines.append("")

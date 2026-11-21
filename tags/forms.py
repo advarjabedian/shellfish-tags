@@ -58,7 +58,7 @@ class ScanForm(forms.ModelForm):
             "received_on", "supplier", "invoice_ref", "emptied_on", "notes",
         ]
         widgets = {
-            "harvest_date": DateInput(), "ship_date": DateInput(),
+            "harvest_date": DateInput(), "final_harvest_date": DateInput(), "ship_date": DateInput(),
             "received_on": DateInput(), "emptied_on": DateInput(),
             "other_text": forms.Textarea(attrs={"rows": 2}),
             "notes": forms.Textarea(attrs={"rows": 2}),

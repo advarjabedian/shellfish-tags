@@ -22,6 +22,7 @@ FAKE_READING = {
     "species": "SAMPLE Oysters (not a real reading)",
     "quantity": "100 count",
     "harvest_date": "2026-11-18",
+    "final_harvest_date": None,
     "harvest_time": None,
     "harvest_state": "WA",
     "harvest_area": "Sample Bay, Area 1",

@@ -121,6 +121,23 @@ class CommandTests(TestCase):
         self.assertIn("1 photo(s) have readings but no truth row", out.getvalue())
         self.assertEqual([m["field"] for m in evalkit.read_csv(mismatches)], ["Harvest area"])
 
+    def test_a_review_page_sheet_scores_only_checked_tags_and_its_own_fields(self):
+        self.run_read([])
+        self.run_read([])  # retry the busy read so both photos have a reading
+        self.truth.write_text(
+            "file,status,tag_type,harvest_date,dealer_cert,lot_number\n"
+            "a.jpg,checked,,2026-11-18,WA-1234-SS,L-1\n"
+            "b.jpg,skipped,,,,\n",
+            encoding="utf-8",
+        )
+        out = StringIO()
+        call_command("score_tags", "--truth", str(self.truth), "--results", str(self.results),
+                     "--mismatches", str(self.dir / "m.csv"), stdout=out)
+        text = out.getvalue()
+        self.assertIn("Scoring 1 checked tag(s) on 3 field(s).", text)
+        self.assertIn("Fields right when present on the tag: 2 of 3", text)   # lot was blank in the reading
+        self.assertNotIn("Harvest area", text)
+
     def test_nothing_is_read_without_a_yes(self):
         calls, out = [], StringIO()
         with mock.patch("tags.management.commands.read_tags.read_tag", side_effect=self.fake_read(calls)), \

@@ -16,7 +16,7 @@ from .helpers import StubClient, photo_bytes
 
 GOOD = {
     "tag_type": "dealer", "species": "Oysters", "quantity": "100 count",
-    "harvest_date": "2026-11-18", "harvest_time": None, "harvest_state": "Washington",
+    "harvest_date": "2026-11-18", "final_harvest_date": None, "harvest_time": None, "harvest_state": "Washington",
     "harvest_area": "Hammersley Inlet", "harvester_id": None, "harvester_name": None,
     "dealer_name": "Sample Shellfish", "dealer_address": "1 Dock St", "dealer_cert": "WA-1234-SS",
     "original_shipper_cert": None, "ship_date": "11/19/2026", "wet_storage": None,
