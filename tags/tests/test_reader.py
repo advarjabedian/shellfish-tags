@@ -118,6 +118,9 @@ class ClaudeReaderTests(SimpleTestCase):
         schema = request["output_config"]["format"]["schema"]
         self.assertEqual(schema["required"], list(schema["properties"]))
         self.assertIs(schema["additionalProperties"], False)
+        # The API allows at most 16 union-typed (e.g. nullable) parameters in a schema.
+        unions = [k for k, v in schema["properties"].items() if isinstance(v.get("type"), list) or "anyOf" in v]
+        self.assertLessEqual(len(unions), 16)
         image = request["messages"][0]["content"][0]
         self.assertEqual(image["source"]["media_type"], "image/jpeg")
         self.assertTrue(base64.standard_b64decode(image["source"]["data"]).startswith(b"\xff\xd8"))

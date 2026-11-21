@@ -36,13 +36,13 @@ what is usual for that dealer or area.
 has something written but you cannot read it with confidence, give your best reading and add \
 the field's name to uncertain_fields. When a character could be one of two (1 or 7, 0 or 6, \
 5 or S), that field is uncertain.
-- When a field is not on the tag, or its box was left empty, return null for it. Never carry a \
-value from one field into another to fill a gap.
+- When a field is not on the tag, or its box was left empty, return an empty string for it. \
+Never carry a value from one field into another to fill a gap.
 - Dates: return YYYY-MM-DD. US tags write the month first. If the year is missing or the date \
-is ambiguous, return what is written in other_text, leave the date null and mark it uncertain.
+is ambiguous, return what is written in other_text, leave the date empty and mark it uncertain.
 - tag_type is "harvester" for a harvester's tag, "dealer" for a certified dealer's tag, and \
 "unknown" when the photo does not show which.
-- If the photo is not a shellfish tag at all, return tag_type "unknown" with every field null \
+- If the photo is not a shellfish tag at all, return tag_type "unknown" with every field empty \
 and say what the photo shows in other_text.
 """
 
@@ -50,10 +50,11 @@ USER_PROMPT = "Read this shellfish tag."
 
 
 def _schema():
-    nullable = {"type": ["string", "null"]}
+    # Plain strings, empty when absent. Structured outputs allow at most 16 nullable
+    # (union-typed) parameters, and the tag has more fields than that.
     properties = {"tag_type": {"type": "string", "enum": list(TAG_TYPES)}}
     for f in FIELDS:
-        properties[f.key] = {**nullable, "description": f.describe}
+        properties[f.key] = {"type": "string", "description": f.describe}
     properties["uncertain_fields"] = {
         "type": "array",
         "items": {"type": "string", "enum": list(FIELD_KEYS)},
