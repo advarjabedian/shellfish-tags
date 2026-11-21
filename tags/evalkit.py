@@ -28,17 +28,20 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 
-RESULT_COLUMNS = ["file", "model", "prompt", "error", "tag_type", *FIELD_KEYS, "uncertain",
-                  "input_tokens", "output_tokens", "seconds"]
+RESULT_COLUMNS = ["file", "model", "prompt", "effort", "error", "tag_type", *FIELD_KEYS, "uncertain",
+                  "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "seconds"]
 TRUTH_COLUMNS = ["file", "tag_type", *FIELD_KEYS]
 
 
-def cost(model, input_tokens, output_tokens):
+def cost(model, input_tokens, output_tokens, cache_read=0, cache_write=0):
     """Dollars for one read, or None when the model's price is not in the table."""
     price = PRICES.get(model)
     if not price:
         return None
-    return (input_tokens * price[0] + output_tokens * price[1]) / 1_000_000
+    # Cache writes (5-minute) cost 1.25x input; cache reads 0.05x on Opus/Sonnet 5.5, 0.1x elsewhere.
+    read_rate = 0.05 if model in ("claude-opus-5-5", "claude-sonnet-5-5") else 0.1
+    return (input_tokens * price[0] + cache_write * price[0] * 1.25 + cache_read * price[0] * read_rate
+            + output_tokens * price[1]) / 1_000_000
 
 
 def read_csv(path):
@@ -83,6 +86,8 @@ class ModelScore:
     all_fields_right: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     seconds: float = 0.0
     fields: dict = field(default_factory=dict)
 
@@ -109,6 +114,8 @@ def score(pairs, fields=FIELD_KEYS):
         ms.tags += 1
         ms.input_tokens += int(reading.get("input_tokens") or 0)
         ms.output_tokens += int(reading.get("output_tokens") or 0)
+        ms.cache_read_tokens += int(reading.get("cache_read_tokens") or 0)
+        ms.cache_write_tokens += int(reading.get("cache_write_tokens") or 0)
         ms.seconds += float(reading.get("seconds") or 0)
         if reading.get("error"):
             ms.errors += 1
@@ -172,11 +179,14 @@ def report(scores):
         if wrong_filled:
             lines.append(f"  Of the {wrong_filled} wrong or invented values, the reader had flagged "
                          f"{total.wrong_flagged} as hard to read.")
-        dollars = cost(model, ms.input_tokens, ms.output_tokens)
-        if ms.tags and (ms.input_tokens or ms.output_tokens):
+        # A label such as "claude-opus-5-5 [prompt 2026-11-22.2]" is priced as its model.
+        dollars = cost(model.split(" [")[0], ms.input_tokens, ms.output_tokens,
+                       ms.cache_read_tokens, ms.cache_write_tokens)
+        tokens = ms.input_tokens + ms.output_tokens + ms.cache_read_tokens + ms.cache_write_tokens
+        if ms.tags and tokens:
             per_tag = f"${dollars / ms.tags:.4f} a tag" if dollars is not None else "price not in table"
             lines.append(f"  Average {ms.seconds / ms.tags:.1f}s and "
-                         f"{(ms.input_tokens + ms.output_tokens) // ms.tags} tokens a tag ({per_tag}).")
+                         f"{tokens // ms.tags} tokens a tag ({per_tag}).")
         lines.append("")
         lines.append(f"  {'Field':<38}{'on tag':>7}{'right':>7}{'accuracy':>10}{'blank':>7}"
                      f"{'absent':>8}{'invented':>10}")

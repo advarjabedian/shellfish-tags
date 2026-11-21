@@ -114,6 +114,8 @@ class Reading:
     model: str = ""
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     seconds: float = 0.0
 
 
@@ -131,7 +133,10 @@ def _send(client, model, effort, jpeg):
     request = dict(
         model=model,
         max_tokens=16000,
-        system=SYSTEM_PROMPT,
+        # The instructions (and the answer format) are the same on every request, so they are
+        # cached: a cache read costs a twentieth of normal input on Opus 5.5. Keep anything that
+        # varies out of SYSTEM_PROMPT, or every request misses the cache.
+        system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
         messages=[{
             "role": "user",
             "content": [
@@ -212,5 +217,7 @@ def read_tag(photo, *, model=None, effort=None, client=None):
         model=response.model,
         input_tokens=response.usage.input_tokens,
         output_tokens=response.usage.output_tokens,
+        cache_read_tokens=getattr(response.usage, "cache_read_input_tokens", 0) or 0,
+        cache_write_tokens=getattr(response.usage, "cache_creation_input_tokens", 0) or 0,
         seconds=round(seconds, 2),
     )

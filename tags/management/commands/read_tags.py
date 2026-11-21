@@ -79,7 +79,7 @@ class Command(BaseCommand):
                 writer.writeheader()
             for index, (photo, model) in enumerate(todo, 1):
                 name = photo.relative_to(folder).as_posix()
-                row = {"file": name, "model": model, "prompt": PROMPT_VERSION}
+                row = {"file": name, "model": model, "prompt": PROMPT_VERSION, "effort": opts["effort"]}
                 try:
                     reading = read_tag(photo.read_bytes(), model=model, effort=opts["effort"])
                 except ReaderError as exc:
@@ -90,6 +90,8 @@ class Command(BaseCommand):
                     row.update(
                         tag_type=reading.tag_type, uncertain=";".join(reading.uncertain),
                         input_tokens=reading.input_tokens, output_tokens=reading.output_tokens,
+                        cache_read_tokens=reading.cache_read_tokens,
+                        cache_write_tokens=reading.cache_write_tokens,
                         seconds=reading.seconds,
                     )
                     self.stdout.write(f"[{index}/{len(todo)}] {name} ({model}): {reading.seconds:.1f}s")

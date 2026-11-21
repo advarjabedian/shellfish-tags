@@ -33,11 +33,14 @@ class Command(BaseCommand):
         truth = {row["file"]: row for row in truth_rows}
         fields = [k for k in evalkit.FIELD_KEYS if k in columns]
         results = evalkit.read_csv(opts["results"])
-        # A later row for the same photo and model replaces an earlier one (a retried read).
-        latest = {(row["file"], row["model"]): row for row in results}
-        # Readings from different versions of the reader's instructions are scored apart.
-        latest = {(row["file"], row["model"] + (f" [prompt {row['prompt']}]" if row.get("prompt") else "")): row
-                  for row in results}
+        # Readings from different models, instruction versions or effort levels are scored apart.
+        # A later row for the same photo and label replaces an earlier one (a retried read).
+        def label(row):
+            extra = [f"prompt {row['prompt']}"] if row.get("prompt") else []
+            extra += [f"effort {row['effort']}"] if row.get("effort") else []
+            return row["model"] + (f" [{', '.join(extra)}]" if extra else "")
+
+        latest = {(row["file"], label(row)): row for row in results}
         pairs = [(model, truth[file], row) for (file, model), row in latest.items() if file in truth]
         unscored = sorted({file for file, _ in latest} - set(truth))
         if not pairs:
