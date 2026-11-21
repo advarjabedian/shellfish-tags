@@ -17,6 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from tags import evalkit
 from tags.reader import ReaderError, read_tag
+from tags.reader.claude import PROMPT_VERSION
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
 
@@ -52,7 +53,9 @@ class Command(BaseCommand):
 
         done = set()
         if out.exists() and not opts["redo"]:
-            done = {(r["file"], r["model"]) for r in evalkit.read_csv(out) if not r.get("error")}
+            # A reading made with older instructions does not count as done.
+            done = {(r["file"], r["model"]) for r in evalkit.read_csv(out)
+                    if not r.get("error") and r.get("prompt") == PROMPT_VERSION}
         todo = [(p, m) for m in models for p in photos if (p.relative_to(folder).as_posix(), m) not in done]
 
         self.stdout.write(f"{len(photos)} photos, {len(models)} model(s): {len(todo)} reads to make "
@@ -64,13 +67,19 @@ class Command(BaseCommand):
                 return
 
         new_file = not out.exists() or opts["redo"]
+        if not new_file:
+            with open(out, encoding="utf-8") as handle:
+                header = handle.readline().strip().split(",")
+            if header != evalkit.RESULT_COLUMNS:
+                raise CommandError(f"{out} was written by an older version (different columns). "
+                                   "Use a new --out file, or --redo to start it again.")
         with open(out, "w" if new_file else "a", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=evalkit.RESULT_COLUMNS, extrasaction="ignore")
             if new_file:
                 writer.writeheader()
             for index, (photo, model) in enumerate(todo, 1):
                 name = photo.relative_to(folder).as_posix()
-                row = {"file": name, "model": model}
+                row = {"file": name, "model": model, "prompt": PROMPT_VERSION}
                 try:
                     reading = read_tag(photo.read_bytes(), model=model, effort=opts["effort"])
                 except ReaderError as exc:

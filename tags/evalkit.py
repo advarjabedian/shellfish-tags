@@ -28,7 +28,7 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 
-RESULT_COLUMNS = ["file", "model", "error", "tag_type", *FIELD_KEYS, "uncertain",
+RESULT_COLUMNS = ["file", "model", "prompt", "error", "tag_type", *FIELD_KEYS, "uncertain",
                   "input_tokens", "output_tokens", "seconds"]
 TRUTH_COLUMNS = ["file", "tag_type", *FIELD_KEYS]
 

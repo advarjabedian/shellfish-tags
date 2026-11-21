@@ -44,7 +44,33 @@ is ambiguous, return what is written in other_text, leave the date empty and mar
 "unknown" when the photo does not show which.
 - If the photo is not a shellfish tag at all, return tag_type "unknown" with every field empty \
 and say what the photo shows in other_text.
+
+How tags are laid out, which matters for putting each value in the right field:
+
+- Certificates. dealer_cert is the certificate of the business that issued this tag (the one \
+named in its heading), wherever on the tag that number is printed, including on a line \
+labelled "Original Shipper's Certificate" or "Reshipper #". original_shipper_cert is only for \
+a different certificate number naming an earlier shipper or harvester; if the tag repeats the \
+dealer's own number there, leave original_shipper_cert empty. A certificate that appears only \
+in a ship-to address belongs to the buyer and goes in neither field.
+- Harvest dates. When a tag shows two harvest dates (for example "Original Harvest Date" and \
+"Final Harvest Date", or "Primary Harvest" and "Harvest Date"), the earlier is harvest_date and \
+the later is final_harvest_date. When a tag prints a final harvest date, copy it even if it \
+equals the original. When shellfish were wet-stored and the tag gives the end of wet storage \
+("wet stored to", "To:") but no date labelled final, that end date is final_harvest_date. Some \
+tags print a harvest date as a day of the year ("Orig Harvest Day 271", "26-225"): convert it to \
+a calendar date, taking the year from the other dates on the tag, and note the printed form in \
+other_text.
+- Harvest areas. Washington growing-area codes are letters followed by digits (TI133, OB203, \
+SB071, EI701, HD315; sometimes a single letter, I7). In these codes the letters I and O are \
+often printed so they look like the digits 1 and 0: "TI133" is not "11133". The wet-storage \
+code (WS10.213870) is not the harvest area; it belongs in wet_storage.
+- Lot numbers. Only a value labelled lot or batch. Do not use a purchase-order, receiving \
+("Rec#"), lease, item or barcode number, or an unlabelled code, as the lot.
 """
+
+# Bump when SYSTEM_PROMPT changes, so accuracy results can say which version they measured.
+PROMPT_VERSION = "2026-11-22.2"
 
 USER_PROMPT = "Read this shellfish tag."
 

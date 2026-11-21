@@ -35,6 +35,9 @@ class Command(BaseCommand):
         results = evalkit.read_csv(opts["results"])
         # A later row for the same photo and model replaces an earlier one (a retried read).
         latest = {(row["file"], row["model"]): row for row in results}
+        # Readings from different versions of the reader's instructions are scored apart.
+        latest = {(row["file"], row["model"] + (f" [prompt {row['prompt']}]" if row.get("prompt") else "")): row
+                  for row in results}
         pairs = [(model, truth[file], row) for (file, model), row in latest.items() if file in truth]
         unscored = sorted({file for file, _ in latest} - set(truth))
         if not pairs:
