@@ -40,6 +40,9 @@
     {% if not waiting or stuck %}
     <form method="post" class="card">{% csrf_token %}
       {{ form.non_field_errors }}
+      {% if scan.status == "read" and scan.doubts %}
+      <ul class="messages"><li class="warning">Needs checking because {{ scan.doubts|join:"; " }}.</li></ul>
+      {% endif %}
       {% if scan.missing_fields and scan.status != "failed" %}
       <ul class="messages"><li class="warning">Not found on the tag: {{ scan.missing_fields|join:", " }}. Check the photo; if the tag really is missing them, note it and tell your supplier.</li></ul>
       {% endif %}
@@ -61,6 +64,9 @@
       <h2>Receiving</h2>
       <div class="grid2">
         <div class="field">{{ form.received_on.label_tag }}{{ form.received_on }}{{ form.received_on.errors }}</div>
+        <div class="field">{{ form.received_time.label_tag }}{{ form.received_time }}{{ form.received_time.errors }}</div>
+        <div class="field{% if scan.temp_too_warm %} missing{% endif %}">{{ form.receiving_temp_f.label_tag }}{{ form.receiving_temp_f }}{{ form.receiving_temp_f.errors }}
+          {% if scan.temp_too_warm %}<div class="help" style="color:var(--bad)">Above 45°F at receipt.</div>{% endif %}</div>
         <div class="field">{{ form.emptied_on.label_tag }}{{ form.emptied_on }}{{ form.emptied_on.errors }}
           <div class="help">The 90 days for keeping the paper tag start here.</div></div>
         <div class="field">{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}</div>

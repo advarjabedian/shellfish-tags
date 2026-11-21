@@ -25,10 +25,11 @@
 
 {% if page.object_list %}
 <div class="table-wrap"><table>
-  <tr><th>Received</th><th>Shellfish</th><th>Quantity</th><th>Harvest area</th><th>Harvested</th><th>Dealer certificate</th><th>Bought from</th><th>Status</th><th>Paper tag</th></tr>
+  <tr><th>Received</th><th>°F</th><th>Shellfish</th><th>Quantity</th><th>Harvest area</th><th>Harvested</th><th>Dealer certificate</th><th>Bought from</th><th>Status</th><th>Paper tag</th></tr>
   {% for scan in page.object_list %}
   <tr>
-    <td><a href="{% url 'tags:scan' scan.pk %}">{{ scan.received_on|date:"m/d/Y" }}</a></td>
+    <td><a href="{% url 'tags:scan' scan.pk %}">{{ scan.received_on|date:"m/d/Y" }}</a>{% if scan.received_time %}<div class="muted">{{ scan.received_time|time:"g:i a" }}</div>{% endif %}</td>
+    <td>{% if scan.receiving_temp_f is not None %}<span{% if scan.temp_too_warm %} class="pill failed" title="Above 45°F at receipt"{% endif %}>{{ scan.receiving_temp_f|floatformat:"-1" }}</span>{% else %}—{% endif %}</td>
     <td>{{ scan.species|default:"—" }}</td>
     <td>{{ scan.quantity }}</td>
     <td>{{ scan.harvest_area }}{% if scan.harvest_state %}{% if scan.harvest_area %}, {% endif %}{{ scan.harvest_state }}{% endif %}</td>

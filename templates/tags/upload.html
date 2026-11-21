@@ -23,6 +23,9 @@
     </div>
     <div class="grid2">
       <div class="field">{{ form.received_on.label_tag }}{{ form.received_on }}{{ form.received_on.errors }}</div>
+      <div class="field">{{ form.received_time.label_tag }}{{ form.received_time }}{{ form.received_time.errors }}</div>
+      <div class="field">{{ form.receiving_temp_f.label_tag }}{{ form.receiving_temp_f }}{{ form.receiving_temp_f.errors }}
+        <div class="help">Of the shellstock as it arrives. Above 45°F is flagged.</div></div>
       <div class="field">{{ form.invoice_ref.label_tag }}{{ form.invoice_ref }}{{ form.invoice_ref.errors }}</div>
     </div>
     <div class="field">{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}
@@ -33,6 +36,13 @@
 </div>
 
 <script>
+(function () {   // time received: the device's local time, unless already filled
+  var t = document.getElementById("id_received_time");
+  if (t && !t.value) {
+    var now = new Date();
+    t.value = ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
+  }
+})();
 // Photos from the camera (one at a time) and from the library (several at once) are gathered
 // into one list, shown as thumbnails, and sent together in the "photos" field.
 (function () {

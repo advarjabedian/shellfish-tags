@@ -87,6 +87,8 @@ def upload(request):
             scan = TagScan(
                 company=request.company, uploaded_by=request.user, photo_sha256=digest, batch=batch,
                 original_name=photo.name[:255], received_on=form.cleaned_data["received_on"],
+                received_time=form.cleaned_data["received_time"],
+                receiving_temp_f=form.cleaned_data["receiving_temp_f"],
                 supplier=form.cleaned_data["supplier"], invoice_ref=form.cleaned_data["invoice_ref"],
             )
             scan.photo.save("tag.jpg", ContentFile(jpeg), save=True)
@@ -276,7 +278,7 @@ def _csv(scans):
     writer = csv.writer(response)
     labels = [tag_fields.BY_KEY[k].label for k in tag_fields.FIELD_KEYS]
     writer.writerow([
-        "Received", "Bought from", "Invoice or PO", "Tag type", *labels,
+        "Received", "Time received", "Temperature at receipt (F)", "Bought from", "Invoice or PO", "Tag type", *labels,
         "Container emptied", "Keep tag until", "Status", "Confirmed by", "Confirmed at",
         "Where it went", "Notes",
     ])
@@ -287,7 +289,9 @@ def _csv(scans):
             for m in scan.movements.all()
         )
         row = [
-            scan.received_on.isoformat(), scan.supplier, scan.invoice_ref, scan.get_tag_type_display(),
+            scan.received_on.isoformat(), scan.received_time.strftime("%H:%M") if scan.received_time else "",
+            "" if scan.receiving_temp_f is None else f"{scan.receiving_temp_f:g}",
+            scan.supplier, scan.invoice_ref, scan.get_tag_type_display(),
             *[values[k] for k in tag_fields.FIELD_KEYS],
             scan.emptied_on.isoformat() if scan.emptied_on else "",
             scan.retain_until.isoformat() if scan.retain_until else "",

@@ -14,6 +14,13 @@ class DateInput(forms.DateInput):
         super().__init__(format="%Y-%m-%d", **kwargs)
 
 
+class TimeInput(forms.TimeInput):
+    input_type = "time"
+
+    def __init__(self, **kwargs):
+        super().__init__(format="%H:%M", **kwargs)
+
+
 class MultipleFileInput(forms.ClearableFileInput):
     allow_multiple_selected = True
 
@@ -31,6 +38,11 @@ class UploadForm(forms.Form):
         help_text="Take a photo of each tag, or choose pictures already on this device.",
     )
     received_on = forms.DateField(label="Received", widget=DateInput(), initial=timezone.localdate)
+    # Filled in by the page from the phone's own clock (the server's time zone is not the dealer's).
+    received_time = forms.TimeField(label="Time received", required=False, widget=TimeInput())
+    receiving_temp_f = forms.DecimalField(label="Temperature at receipt (°F)", required=False, max_digits=4,
+                                          decimal_places=1, min_value=-20, max_value=99,
+                                          widget=forms.NumberInput(attrs={"step": "0.1", "inputmode": "decimal"}))
     supplier = forms.CharField(label="Bought from", max_length=200, required=False)
     invoice_ref = forms.CharField(label="Invoice or PO", max_length=80, required=False)
 
@@ -55,11 +67,12 @@ class ScanForm(forms.ModelForm):
         model = TagScan
         fields = [
             "tag_type", *tag_fields.FIELD_KEYS,
-            "received_on", "supplier", "invoice_ref", "emptied_on", "notes",
+            "received_on", "received_time", "receiving_temp_f", "supplier", "invoice_ref", "emptied_on", "notes",
         ]
         widgets = {
             "harvest_date": DateInput(), "final_harvest_date": DateInput(), "ship_date": DateInput(),
-            "received_on": DateInput(), "emptied_on": DateInput(),
+            "received_on": DateInput(), "emptied_on": DateInput(), "received_time": TimeInput(),
+            "receiving_temp_f": forms.NumberInput(attrs={"step": "0.1", "inputmode": "decimal"}),
             "other_text": forms.Textarea(attrs={"rows": 2}),
             "notes": forms.Textarea(attrs={"rows": 2}),
         }
@@ -77,6 +90,9 @@ class ScanForm(forms.ModelForm):
         harvest, received = data.get("harvest_date"), data.get("received_on")
         if harvest and received and harvest > received:
             self.add_error("harvest_date", "The harvest date is after the day it was received.")
+        temp = data.get("receiving_temp_f")
+        if temp is not None and not (-20 <= temp <= 99):
+            self.add_error("receiving_temp_f", "Enter the temperature in °F.")
         emptied = data.get("emptied_on")
         if emptied and received and emptied < received:
             self.add_error("emptied_on", "This is before the day the container was received.")

@@ -10,6 +10,10 @@ from accounts.models import Company
 from .reader import fields as tag_fields
 
 
+# Shellstock is received at 45°F or below on the state receiving forms; warmer is flagged for a person.
+MAX_RECEIVING_TEMP_F = 45
+
+
 def photo_path(scan, filename):
     # Stored under the company so one business's photos are never mixed with another's, with a
     # random name so a path cannot be guessed. Photos are served only through the login.
@@ -53,6 +57,10 @@ class TagScan(models.Model):
 
     # Receiving details the tag does not carry.
     received_on = models.DateField(default=timezone.localdate, db_index=True)
+    # State receiving forms ask for these; New York requires both.
+    received_time = models.TimeField("Time received", null=True, blank=True)
+    receiving_temp_f = models.DecimalField("Temperature at receipt (°F)", max_digits=4, decimal_places=1,
+                                           null=True, blank=True)
     supplier = models.CharField("Bought from", max_length=200, blank=True)
     invoice_ref = models.CharField("Invoice or PO", max_length=80, blank=True)
     emptied_on = models.DateField("Container emptied", null=True, blank=True)
@@ -143,7 +151,13 @@ class TagScan(models.Model):
             reasons.append("the final harvest date is before the harvest date")
         if self.harvest_date and self.received_on and (self.received_on - self.harvest_date).days > 60:
             reasons.append("the harvest date is more than 60 days before receiving")
+        if self.temp_too_warm:
+            reasons.append(f"it was received at {self.receiving_temp_f}°F, above {MAX_RECEIVING_TEMP_F}°F")
         return reasons
+
+    @property
+    def temp_too_warm(self):
+        return self.receiving_temp_f is not None and self.receiving_temp_f > MAX_RECEIVING_TEMP_F
 
     @property
     def status_label(self):

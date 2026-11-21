@@ -104,3 +104,42 @@ class CertificateTests(TestCase):
         self.assertTrue(cert_matches("NY-780-SS", "Cert #: NY-780-SS"))
         self.assertFalse(cert_matches("WA-0046-SP", "WA-0045-SP"))
         self.assertFalse(same("dealer_cert", "NJ 1 SS", "NJ 11 SS"))
+
+
+@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True)
+class ReceivingTemperatureTests(TestCase):
+    def setUp(self):
+        self.user, self.company = make_login()
+        self.client.force_login(self.user)
+
+    def upload(self, **extra):
+        data = {"photos": [SimpleUploadedFile("t.jpg", photo_bytes(), "image/jpeg")], "received_on": "2026-11-20", **extra}
+        with mock.patch("tags.jobs.reader.read", return_value=reading()):
+            return self.client.post(reverse("tags:upload"), data, follow=True)
+
+    def test_time_and_temperature_are_kept_and_exported(self):
+        self.upload(received_time="06:45", receiving_temp_f="41.5")
+        scan = TagScan.objects.get()
+        self.assertEqual((str(scan.received_time), str(scan.receiving_temp_f)), ("06:45:00", "41.5"))
+        self.assertEqual(scan.status, TagScan.CONFIRMED)
+        text = self.client.get(reverse("tags:log") + "?format=csv").content.decode("utf-8-sig")
+        header, row = text.splitlines()[:2]
+        self.assertIn("Time received,Temperature at receipt (F)", header)
+        self.assertIn("2026-11-20,06:45,41.5,", row)
+
+    def test_a_warm_delivery_is_sent_for_checking_with_the_reason(self):
+        response = self.upload(receiving_temp_f="52")
+        scan = TagScan.objects.get()
+        self.assertEqual(scan.status, TagScan.READ)
+        self.assertContains(response, "received at 52.0°F, above 45°F")
+        self.assertContains(self.client.get(reverse("tags:log")), "Above 45°F at receipt")
+
+    def test_a_temperature_that_cannot_be_fahrenheit_is_refused(self):
+        response = self.upload(receiving_temp_f="450")
+        self.assertFalse(TagScan.objects.exists())
+        self.assertEqual(response.status_code, 200)
+
+    def test_both_are_optional(self):
+        self.upload()
+        scan = TagScan.objects.get()
+        self.assertEqual((scan.receiving_temp_f, scan.status), (None, TagScan.CONFIRMED))
