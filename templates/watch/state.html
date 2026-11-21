@@ -19,6 +19,24 @@
   mapboxgl.accessToken = "{{ mapbox_token|escapejs }}";
   var map = new mapboxgl.Map({ container: "map", style: "mapbox://styles/mapbox/light-v11", center: [-95, 38], zoom: 3 });
   map.addControl(new mapboxgl.NavigationControl({ showCompass: false }));
+  // If Mapbox refuses the token or the tiles, show the plain outline map instead of an empty globe.
+  var fellBack = false;
+  map.on("error", function (e) {
+    var status = e && e.error && e.error.status;
+    if (fellBack || (status !== 401 && status !== 403)) return;
+    fellBack = true;
+    map.remove();
+    var box = document.getElementById("map");
+    box.innerHTML = "";
+    box.style.height = "auto";
+    var img = document.createElement("img");
+    img.className = "tile-map";
+    img.alt = "Outline map of {{ source.name|escapejs }}'s harvest areas";
+    img.src = "{% url 'watch:state_map' source.state %}";
+    box.appendChild(img);
+    var hint = document.querySelector(".map-legend .muted");
+    if (hint) hint.textContent = "";
+  });
   map.on("load", function () {
     fetch("{% url 'watch:state_geojson' source.state %}").then(function (r) { return r.json(); }).then(function (data) {
       map.addSource("areas", { type: "geojson", data: data });
