@@ -103,5 +103,27 @@ def comparable(key, value):
     return _squash(value)
 
 
+def _words(text):
+    return re.findall(r"[a-z0-9]+", str(text or "").lower())
+
+
+def _contains_words(longer, shorter):
+    n = len(shorter)
+    return n > 0 and any(longer[i:i + n] == shorter for i in range(len(longer) - n + 1))
+
+
 def same(key, a, b):
-    return comparable(key, a) == comparable(key, b)
+    """Whether two readings of a field agree.
+
+    Harvest areas are often printed with extra words around them ("WILD CAUGHT N,Y SS-7",
+    "Laguna de Guerrero Negro, B.C. Mexico"), so an area agrees when one reading contains the
+    other as whole words ("SS-7" matches, "Area 3" does not match "Area 30"). Everything else
+    must agree exactly, apart from case, spacing and punctuation.
+    """
+    if comparable(key, a) == comparable(key, b):
+        return True
+    if key == "harvest_area":
+        wa, wb = _words(a), _words(b)
+        if wa and wb:
+            return _contains_words(wa, wb) or _contains_words(wb, wa)
+    return False

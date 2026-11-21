@@ -65,6 +65,13 @@ class NormalizeTests(SimpleTestCase):
         self.assertFalse(same("harvest_date", "2026-03-04", "2026-04-03"))
         self.assertTrue(same("harvest_state", "Washington", "WA"))
 
+    def test_a_harvest_area_may_carry_extra_words_but_not_a_different_number(self):
+        self.assertTrue(same("harvest_area", "WILD CAUGHT N,Y SS-7", "SS-7"))
+        self.assertTrue(same("harvest_area", "Laguna de Guerrero Negro, B.C.", "LAGUNA DE GUERRERO NEGRO, B.C. MÉXICO"))
+        self.assertFalse(same("harvest_area", "Area 3", "Area 30"))
+        self.assertFalse(same("harvest_area", "Oakland Bay - OB203", "WS10.213870"))
+        self.assertFalse(same("lot_number", "6306008", "6306008.WS10.213870"))
+
 
 class RequiredFieldTests(SimpleTestCase):
     def test_each_tag_type_has_its_own_required_fields(self):
