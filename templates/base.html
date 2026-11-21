@@ -13,6 +13,7 @@
   <nav>
     <a href="{% url 'tags:upload' %}">Add tags</a>
     <a href="{% url 'tags:log' %}">Receiving log</a>
+    <a href="{% url 'recalls:list' %}">Recalls</a>
   </nav>
   <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}
     <span class="who">{{ user.profile.company.name|default:user.get_username }}</span>

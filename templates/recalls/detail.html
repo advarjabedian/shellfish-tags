@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ recall.title }}{% endblock %}
+{% block content %}
+<h1>{{ recall.title }}</h1>
+
+<div class="card">
+  <p><strong>{{ recall.agency }}</strong>, issued {{ recall.published_on|date:"m/d/Y" }}{% if not recall.active %} <span class="pill">lifted</span>{% endif %}.
+    <a href="{{ recall.source_url }}" target="_blank" rel="noopener noreferrer">Read the notice</a>; it is the final word, and this page only reflects what was entered from it.</p>
+  <div class="grid2">
+    {% if recall.species %}<div><label>Product</label>{{ recall.species }}</div>{% endif %}
+    {% if recall.reason %}<div><label>Reason</label>{{ recall.reason }}</div>{% endif %}
+    {% if recall.harvest_states %}<div><label>Harvested in</label>{{ recall.harvest_states }}</div>{% endif %}
+    {% if recall.harvest_from or recall.harvest_to %}<div><label>Harvest dates</label>{{ recall.harvest_from|date:"m/d/Y"|default:"…" }} to {{ recall.harvest_to|date:"m/d/Y"|default:"…" }}</div>{% endif %}
+    {% if recall.area_list %}<div><label>Harvest areas</label>{{ recall.area_list|join:", " }}</div>{% endif %}
+    {% if recall.cert_list %}<div><label>Certificate numbers</label>{{ recall.cert_list|join:", " }}</div>{% endif %}
+  </div>
+  {% if recall.notes %}<p>{{ recall.notes|linebreaksbr }}</p>{% endif %}
+</div>
+
+{% if hits %}
+<p><strong>{{ match_count }}</strong> of your tags match{% if possible_count %}, and <strong>{{ possible_count }}</strong> cannot be ruled out because the tag is missing something{% endif %}.
+  <a href="?format=csv">Download the traceback spreadsheet</a> (each container and where it went).</p>
+
+<div class="table-wrap"><table>
+  <tr><th></th><th>Received</th><th>Shellfish</th><th>Harvested</th><th>Harvest area</th><th>Certificate</th><th>Why</th><th>Where it went</th></tr>
+  {% for hit in hits %}
+  <tr>
+    <td>{% if hit.strength == "match" %}<span class="pill failed">match</span>{% else %}<span class="pill read">check</span>{% endif %}</td>
+    <td><a href="{% url 'tags:scan' hit.scan.pk %}">{{ hit.scan.received_on|date:"m/d/Y" }}</a></td>
+    <td>{{ hit.scan.species }}<div class="muted">{{ hit.scan.quantity }}</div></td>
+    <td>{{ hit.scan.harvest_date|date:"m/d/Y"|default:"—" }}</td>
+    <td>{{ hit.scan.harvest_area|default:"—" }}{% if hit.scan.harvest_state %}, {{ hit.scan.harvest_state }}{% endif %}</td>
+    <td>{{ hit.scan.dealer_cert|default:"—" }}</td>
+    <td>{{ hit.reasons|join:"; " }}</td>
+    <td>{% for m in hit.scan.movements.all %}<div>{{ m.moved_on|date:"m/d" }} {{ m.get_kind_display|lower }}{% if m.customer %} to {{ m.customer }}{% endif %}{% if m.quantity %} ({{ m.quantity }}){% endif %}</div>
+        {% empty %}{% if hit.scan.emptied_on %}<span class="muted">emptied {{ hit.scan.emptied_on|date:"m/d/Y" }}, nothing recorded</span>{% else %}<strong>may still be on hand</strong>{% endif %}{% endfor %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<div class="card"><p>None of your recorded tags match this notice.</p>
+  <p class="muted">That covers only tags recorded here. Check any product received before you started, and any tag that could not be read.</p></div>
+{% endif %}
+{% endblock %}

@@ -3,6 +3,11 @@
 {% block content %}
 <h1>{{ scan.species|default:"Tag" }} <span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span></h1>
 
+{% for recall, hit in recall_hits %}
+<ul class="messages"><li class="error">{% if hit.strength == "match" %}This tag matches{% else %}This tag cannot be ruled out of{% endif %}
+  <a href="{% url 'recalls:detail' recall.pk %}">{{ recall.title }}</a>: {{ hit.reasons|join:"; " }}.</li></ul>
+{% endfor %}
+
 <div class="review">
   <div class="photo">
     <a href="{% url 'tags:scan_photo' scan.pk %}" target="_blank" rel="noopener">

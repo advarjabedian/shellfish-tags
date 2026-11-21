@@ -41,7 +41,10 @@ def dashboard(request):
     cutoff = today - timedelta(days=settings.TAG_RETENTION_DAYS)
     to_check = scans.filter(status__in=[TagScan.READ, TagScan.FAILED, TagScan.WAITING]).order_by("-id")
     confirmed = scans.filter(status=TagScan.CONFIRMED)
+    from recalls.views import active_hits
+
     return render(request, "tags/dashboard.html", {
+        "recall_hits": active_hits(request.company),
         "to_check": to_check[:25],
         "to_check_count": to_check.count(),
         "held_count": confirmed.filter(emptied_on__isnull=True).count(),
@@ -128,8 +131,12 @@ def scan_detail(request, pk):
         form = ScanForm(instance=scan)
 
     waiting = scan.status == TagScan.WAITING
+    from recalls.matching import check
+    from recalls.models import Recall
+
     return render(request, "tags/scan.html", {
         "scan": scan,
+        "recall_hits": [(r, h) for r in Recall.objects.filter(active=True) if (h := check(r, scan))],
         "form": form,
         "waiting": waiting,
         "stuck": waiting and timezone.now() - scan.created_at > STUCK_AFTER,

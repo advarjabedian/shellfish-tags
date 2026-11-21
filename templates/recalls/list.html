@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Recalls{% endblock %}
+{% block content %}
+<h1>Recalls and advisories</h1>
+<p class="muted">Each notice is checked against every tag you have recorded. Always read the agency's notice itself; it is the final word.</p>
+
+{% if rows %}
+<div class="table-wrap"><table>
+  <tr><th>Issued</th><th>Notice</th><th>Covers</th><th>Your tags</th></tr>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.recall.published_on|date:"m/d/Y" }}</td>
+    <td><a href="{% url 'recalls:detail' row.recall.pk %}">{{ row.recall.title }}</a>
+      {% if not row.recall.active %}<span class="pill">lifted</span>{% endif %}
+      <div class="muted">{{ row.recall.agency }}{% if row.recall.reason %} · {{ row.recall.reason }}{% endif %}</div></td>
+    <td>{{ row.recall.species }}{% if row.recall.harvest_states %}<div class="muted">{{ row.recall.harvest_states }}</div>{% endif %}
+      {% if row.recall.harvest_from or row.recall.harvest_to %}<div class="muted">harvested {{ row.recall.harvest_from|date:"m/d/Y"|default:"…" }} to {{ row.recall.harvest_to|date:"m/d/Y"|default:"…" }}</div>{% endif %}</td>
+    <td>{% if row.matches %}<span class="pill failed">{{ row.matches }} match{{ row.matches|pluralize:"es" }}</span>{% endif %}
+      {% if row.possible %}<span class="pill read">{{ row.possible }} to check</span>{% endif %}
+      {% if not row.matches and not row.possible %}<span class="muted">none</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="muted">No recalls have been entered yet.</p>
+{% endif %}
+{% endblock %}

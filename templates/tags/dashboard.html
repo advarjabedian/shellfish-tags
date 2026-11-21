@@ -4,6 +4,11 @@
   <a class="btn" href="{% url 'tags:upload' %}">Add tags</a>
 </div>
 
+{% for recall, hits in recall_hits %}
+<ul class="messages"><li class="error"><strong>{{ recall.title }}</strong> may cover {{ hits|length }} of your tag{{ hits|length|pluralize }}.
+  <a href="{% url 'recalls:detail' recall.pk %}">See which, and where they went</a>.</li></ul>
+{% endfor %}
+
 <div class="tiles">
   <a class="tile" href="{% url 'tags:log' %}?status=read"><span class="n">{{ to_check_count }}</span><span class="t">waiting to be checked</span></a>
   <a class="tile" href="{% url 'tags:log' %}?status=confirmed&amp;held=1"><span class="n">{{ held_count }}</span><span class="t">containers not yet emptied</span></a>
