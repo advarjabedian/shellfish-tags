@@ -6,8 +6,14 @@ from django.urls import include, path
 from accounts import billing
 from accounts import views as account_views
 
+
+def home(request):
+    return redirect("tags:dashboard" if request.user.is_authenticated else "watch:index")
+
+
 urlpatterns = [
-    path("", lambda request: redirect("tags:dashboard")),
+    path("", home),
+    path("closures/", include("watch.urls")),
     path("app/billing/", billing.billing_page, name="billing"),
     path("app/billing/checkout/", billing.checkout, name="billing_checkout"),
     path("app/billing/portal/", billing.portal, name="billing_portal"),

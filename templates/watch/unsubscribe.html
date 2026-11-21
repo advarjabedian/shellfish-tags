@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Unsubscribe{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Unsubscribe</h1>
+  {% if sub.unsubscribed_at %}
+  <p>{{ sub.email }} is already unsubscribed.</p>
+  {% else %}
+  <p>Stop sending closure alerts to {{ sub.email }}?</p>
+  <form method="post"><button class="btn" type="submit">Unsubscribe</button></form>
+  {% endif %}
+</div>
+{% endblock %}

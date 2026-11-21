@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Shellfish harvest closures{% endblock %}
+{% block content %}
+<h1>Shellfish harvest closures and recalls</h1>
+<p>Harvest-area status from each state's shellfish agency, checked every few hours, with an email when an area closes or reopens and when a recall is issued. Free.</p>
+
+<div class="tiles">
+  {% for s in states %}
+  <a class="tile" href="{% url 'watch:state' s.source.state %}">
+    <span class="n">{{ s.closed }}</span>
+    <span class="t">closed in {{ s.source.name }}{% if s.changes_week %} · {{ s.changes_week }} change{{ s.changes_week|pluralize }} this week{% endif %}</span>
+    <span class="t">{% if s.run %}checked {{ s.run.finished_at|timesince }} ago{% else %}not checked yet{% endif %}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Get the alerts</h2>
+  <form method="post">{% csrf_token %}
+    <div class="field">{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}</div>
+    <div class="field"><label>States</label>{{ form.states }}{{ form.states.errors }}</div>
+    <div class="field">{{ form.note.label_tag }}{{ form.note }}</div>
+    {{ form.website }}
+    <div class="actions"><button class="btn" type="submit">Send me the alerts</button></div>
+    <p class="muted">One email when something changes and a summary each week. Unsubscribe from any email.</p>
+  </form>
+</div>
+
+{% if recalls %}
+<h2>Recalls and advisories in force</h2>
+<ul>{% for r in recalls %}<li><a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer">{{ r.title }}</a> <span class="muted">({{ r.agency }}, {{ r.published_on|date:"m/d/Y" }})</span></li>{% endfor %}</ul>
+{% endif %}
+
+{% if recent %}
+<h2>Latest changes</h2>
+<div class="table-wrap"><table>
+  <tr><th>Seen</th><th>State</th><th>Area</th><th>Change</th></tr>
+  {% for c in recent %}
+  <tr><td>{{ c.detected_at|date:"m/d g:i a" }}</td><td>{{ c.area.state }}</td><td>{{ c.area.name }}<div class="muted">{{ c.area.kind }}</div></td>
+    <td><span class="pill {% if c.new_status == 'closed' %}failed{% else %}confirmed{% endif %}">{{ c.summary }}</span>{% if c.new_detail and c.new_status == 'closed' %}<div class="muted">{{ c.new_detail }}</div>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
+<p class="muted" style="margin-top:1.5rem">Each state's status is the agency's own published data, copied as of the time shown; it can change at any hour. Always confirm with the agency before harvesting, buying or selling. Nothing here says any shellfish is safe. Covered so far: Florida, Washington (biotoxin zones), Virginia (conditional areas) and Maine.</p>
+
+{% if not user.is_authenticated %}
+<div class="card">
+  <h2 style="margin-top:0">Receiving shellfish?</h2>
+  <p>Photograph each tag at the dock and get the receiving record filled in for you, a 90-day clock on every paper tag, and every recall checked against what you hold and shipped.</p>
+  <a class="btn" href="{% url 'signup' %}">Try it free</a>
+</div>
+{% endif %}
+{% endblock %}

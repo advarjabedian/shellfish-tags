@@ -12,12 +12,17 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="{% url 'tags:dashboard' %}">Shellfish tags</a>
+  <a class="brand" href="/">Shellfish tags</a>
+  {% if not user.is_authenticated %}
+  <nav><a href="{% url 'watch:index' %}">Closures</a></nav>
+  <nav style="flex:0"><a href="{% url 'login' %}">Sign in</a></nav>
+  {% endif %}
   {% if user.is_authenticated %}
   <nav>
     <a href="{% url 'tags:upload' %}">Add tags</a>
     <a href="{% url 'tags:log' %}">Receiving log</a>
     <a href="{% url 'recalls:list' %}">Recalls</a>
+    <a href="{% url 'watch:index' %}">Closures</a>
     <a href="{% url 'billing' %}">Plan</a>
   </nav>
   <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}

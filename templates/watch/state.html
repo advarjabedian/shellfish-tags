@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ source.name }} shellfish closures{% endblock %}
+{% block content %}
+<p><a href="{% url 'watch:index' %}">All states</a></p>
+<h1>{{ source.name }}: {{ closed }} closed</h1>
+<p>From the <a href="{{ source.page }}" target="_blank" rel="noopener noreferrer">{{ source.agency }}</a>.
+  {% if run %}Checked {{ run.finished_at|date:"M j, g:i a" }}{% if run.source_updated_at %}; the agency last updated its data {{ run.source_updated_at|date:"M j, g:i a" }}{% endif %}.{% else %}Not checked yet.{% endif %}</p>
+<p class="muted">This is the agency's published status as of the time shown and can change at any hour. Confirm with the agency before harvesting, buying or selling.</p>
+
+<h2>Closed now</h2>
+{% if closed_areas %}
+<div class="table-wrap"><table>
+  <tr><th>Area</th><th>Type</th><th>Details</th><th>Closed since</th></tr>
+  {% for a in closed_areas %}
+  <tr><td>{{ a.name }}</td><td>{{ a.kind }}</td><td>{{ a.detail }}</td><td>{{ a.status_since|date:"m/d/Y" }}</td></tr>
+  {% endfor %}
+</table></div>
+<p class="muted">"Closed since" is when this site first saw the closure, not the agency's effective date.</p>
+{% else %}<p class="muted">No closures listed.</p>{% endif %}
+
+<h2>Recent changes</h2>
+{% if recent %}
+<div class="table-wrap"><table>
+  <tr><th>Seen</th><th>Area</th><th>Change</th></tr>
+  {% for c in recent %}
+  <tr><td>{{ c.detected_at|date:"m/d g:i a" }}</td><td>{{ c.area.name }}</td>
+    <td><span class="pill {% if c.new_status == 'closed' %}failed{% else %}confirmed{% endif %}">{{ c.summary }}</span>{% if c.new_detail %}<div class="muted">{{ c.new_detail }}</div>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">No changes recorded yet.</p>{% endif %}
+{% endblock %}

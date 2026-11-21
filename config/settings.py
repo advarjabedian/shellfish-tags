@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "accounts",
     "tags",
     "recalls",
+    "watch",
 ]
 
 MIDDLEWARE = [
