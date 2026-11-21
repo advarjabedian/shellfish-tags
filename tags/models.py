@@ -44,6 +44,8 @@ class TagScan(models.Model):
     photo = models.FileField(upload_to=photo_path, max_length=300)
     photo_sha256 = models.CharField(max_length=64, db_index=True)
     original_name = models.CharField(max_length=255, blank=True)
+    # Photos uploaded together share a batch, so they can be checked and exported together.
+    batch = models.CharField(max_length=32, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     status = models.CharField(max_length=12, choices=STATUSES, default=WAITING, db_index=True)

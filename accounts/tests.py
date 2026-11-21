@@ -1,0 +1,154 @@
+import json
+import shutil
+import tempfile
+from types import SimpleNamespace
+from unittest import mock
+
+import stripe
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from accounts import plans
+from accounts.models import Company
+from tags.models import TagScan
+from tags.tests.helpers import make_login, photo_bytes
+
+MEDIA = tempfile.mkdtemp(prefix="shellfish-billing-test-")
+
+
+def tearDownModule():
+    shutil.rmtree(MEDIA, ignore_errors=True)
+
+
+def photos(n, start=0):
+    return [SimpleUploadedFile(f"t{i}.jpg", photo_bytes((i * 7 % 255, i * 13 % 255, i * 29 % 255)), "image/jpeg")
+            for i in range(start, start + n)]
+
+
+@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True)
+class AllowanceTests(TestCase):
+    def setUp(self):
+        self.user, self.company = make_login()
+        self.client.force_login(self.user)
+
+    def upload(self, files):
+        return self.client.post(reverse("tags:upload"), {"photos": files, "received_on": "2026-11-20"}, follow=True)
+
+    def test_the_free_plan_reads_25_tags_a_month_then_stops(self):
+        self.upload(photos(20))
+        response = self.upload(photos(10, start=20))
+        self.assertEqual(TagScan.objects.count(), 25)
+        self.assertContains(response, "5 photos not read")
+        self.assertEqual(plans.remaining(self.company), 0)
+        self.assertContains(self.client.get(reverse("tags:upload")), "used up")
+
+    def test_a_paid_plan_reads_more_and_a_lapsed_one_falls_back_to_free(self):
+        self.company.plan = plans.DEALER
+        self.company.stripe_subscription_id = "sub_1"
+        self.company.subscription_status = "active"
+        self.company.save()
+        self.assertEqual(plans.remaining(self.company), 1500)
+        self.company.subscription_status = "canceled"
+        self.assertEqual(plans.plan_for(self.company).key, plans.FREE)
+
+    def test_a_plan_set_by_staff_without_a_subscription_applies(self):
+        self.company.plan = plans.RESTAURANT
+        self.company.save()
+        self.assertEqual(plans.plan_for(self.company).monthly_tags, 300)
+
+    def test_several_photos_open_the_batch_page_and_export_together(self):
+        response = self.upload(photos(3))
+        batch = TagScan.objects.first().batch
+        self.assertTrue(batch)
+        self.assertRedirects(response, reverse("tags:batch", args=[batch]))
+        self.assertContains(response, "3 tags added")
+        self.assertContains(response, "3 to check")
+        csv_text = self.client.get(reverse("tags:log") + f"?batch={batch}&format=csv").content.decode("utf-8-sig")
+        self.assertEqual(len(csv_text.strip().splitlines()), 4)
+
+    def test_confirming_walks_through_the_batch_then_returns_to_it(self):
+        self.upload(photos(2))
+        first, second = TagScan.objects.order_by("id")
+        data = {**first.field_values(), "tag_type": first.tag_type, "received_on": "2026-11-20",
+                "supplier": "", "invoice_ref": "", "emptied_on": "", "notes": "", "action": "confirm"}
+        response = self.client.post(reverse("tags:scan", args=[first.pk]), data)
+        self.assertRedirects(response, reverse("tags:scan", args=[second.pk]))
+        data.update({**second.field_values()})
+        response = self.client.post(reverse("tags:scan", args=[second.pk]), data)
+        self.assertRedirects(response, reverse("tags:batch", args=[first.batch]))
+
+    def test_another_company_cannot_open_a_batch(self):
+        self.upload(photos(2))
+        batch = TagScan.objects.first().batch
+        other, _ = make_login("rival@example.com", "Rival")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("tags:batch", args=[batch])).status_code, 404)
+
+
+@override_settings(STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_x",
+                   STRIPE_PRICE_DEALER="price_dealer", STRIPE_PRICE_RESTAURANT="price_rest")
+class StripeTests(TestCase):
+    def setUp(self):
+        self.user, self.company = make_login()
+        self.client.force_login(self.user)
+
+    def test_billing_page_shows_usage_and_plans(self):
+        page = self.client.get(reverse("billing"))
+        self.assertContains(page, "0 of 25 tags read this month")
+        self.assertContains(page, "Dealer")
+
+    @override_settings(STRIPE_SECRET_KEY="")
+    def test_without_stripe_the_page_says_so(self):
+        self.assertContains(self.client.get(reverse("billing")), "Online payment is not set up yet")
+
+    def test_choosing_a_plan_starts_stripe_checkout_for_this_company(self):
+        fake = mock.MagicMock()
+        fake.v1.checkout.sessions.create.return_value = SimpleNamespace(url="https://checkout.stripe.test/s")
+        with mock.patch("accounts.billing.client", return_value=fake):
+            response = self.client.post(reverse("billing_checkout"), {"plan": "dealer"})
+        self.assertRedirects(response, "https://checkout.stripe.test/s", fetch_redirect_response=False)
+        params = fake.v1.checkout.sessions.create.call_args.kwargs["params"]
+        self.assertEqual(params["line_items"], [{"price": "price_dealer", "quantity": 1}])
+        self.assertEqual(params["client_reference_id"], str(self.company.pk))
+        self.assertEqual(params["customer_email"], self.user.email)
+
+    def test_an_unknown_plan_is_refused(self):
+        response = self.client.post(reverse("billing_checkout"), {"plan": "free"}, follow=True)
+        self.assertContains(response, "cannot be bought online")
+
+    def post_event(self, event):
+        with mock.patch("accounts.billing.client") as fake:
+            fake.return_value.construct_event.return_value = event
+            fake.return_value.v1.subscriptions.retrieve.return_value = {
+                "id": "sub_9", "customer": "cus_9", "status": "active",
+                "metadata": {"company_id": str(self.company.pk), "plan": "dealer"},
+                "items": {"data": [{"current_period_end": 1798761600}]},
+            }
+            return self.client.post(reverse("stripe_webhook"), data=json.dumps({}), content_type="application/json",
+                                    HTTP_STRIPE_SIGNATURE="t=1,v1=x")
+
+    def test_a_completed_checkout_moves_the_company_to_its_plan(self):
+        event = SimpleNamespace(type="checkout.session.completed", data=SimpleNamespace(object={
+            "client_reference_id": str(self.company.pk), "customer": "cus_9", "subscription": "sub_9"}))
+        self.assertEqual(self.post_event(event).status_code, 200)
+        self.company.refresh_from_db()
+        self.assertEqual((self.company.plan, self.company.subscription_status), ("dealer", "active"))
+        self.assertEqual(self.company.stripe_customer_id, "cus_9")
+        self.assertIsNotNone(self.company.current_period_end)
+        self.assertEqual(plans.remaining(self.company), 1500)
+
+    def test_a_cancelled_subscription_returns_the_company_to_free(self):
+        Company.objects.filter(pk=self.company.pk).update(plan="dealer", stripe_subscription_id="sub_9",
+                                                          subscription_status="active")
+        event = SimpleNamespace(type="customer.subscription.deleted", data=SimpleNamespace(object={
+            "id": "sub_9", "customer": "cus_9", "status": "canceled", "metadata": {}}))
+        self.post_event(event)
+        self.company.refresh_from_db()
+        self.assertEqual((self.company.plan, self.company.subscription_status), ("free", "canceled"))
+
+    def test_a_bad_signature_is_rejected(self):
+        with mock.patch("accounts.billing.client") as fake:
+            fake.return_value.construct_event.side_effect = stripe.SignatureVerificationError("bad", "sig")
+            response = self.client.post(reverse("stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 400)

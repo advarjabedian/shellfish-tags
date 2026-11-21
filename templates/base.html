@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Shellfish tags{% endblock %}</title>
 <link rel="stylesheet" href="{% static 'app.css' %}">
+<link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+<link rel="icon" href="{% static 'icon.svg' %}" type="image/svg+xml">
+<meta name="theme-color" content="#0b5a73">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 <header class="top">
@@ -14,6 +18,7 @@
     <a href="{% url 'tags:upload' %}">Add tags</a>
     <a href="{% url 'tags:log' %}">Receiving log</a>
     <a href="{% url 'recalls:list' %}">Recalls</a>
+    <a href="{% url 'billing' %}">Plan</a>
   </nav>
   <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}
     <span class="who">{{ user.profile.company.name|default:user.get_username }}</span>

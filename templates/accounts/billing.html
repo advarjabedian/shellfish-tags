@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Plan and billing{% endblock %}
+{% block content %}
+<h1>Plan and billing</h1>
+{% if request.GET.done %}<ul class="messages"><li>Thank you. Your plan updates as soon as the payment is confirmed, usually within a minute.</li></ul>{% endif %}
+
+<div class="card">
+  <p><strong>{{ plan.name }}</strong> plan: {{ used }} of {{ plan.monthly_tags }} tags read this month.</p>
+  {% if company.subscription_status and company.subscription_status != "active" %}<p class="muted">Subscription status: {{ company.subscription_status }}.</p>{% endif %}
+  {% if company.current_period_end %}<p class="muted">Renews {{ company.current_period_end|date:"m/d/Y" }}.</p>{% endif %}
+  {% if enabled and company.stripe_customer_id %}
+  <form method="post" action="{% url 'billing_portal' %}">{% csrf_token %}<button class="btn secondary">Change card, plan or cancel</button></form>
+  {% endif %}
+</div>
+
+<div class="tiles">
+  {% for p in plans %}
+  <div class="tile">
+    <span class="n">{{ p.name }}</span>
+    <span class="t">{{ p.price_label }} · {{ p.monthly_tags }} tags a month</span>
+    {% if p.key != "free" and p.key != plan.key and enabled and p.stripe_price %}
+    <form method="post" action="{% url 'billing_checkout' %}" style="margin-top:.6rem">{% csrf_token %}
+      <input type="hidden" name="plan" value="{{ p.key }}"><button class="btn small">Choose</button></form>
+    {% elif p.key == plan.key %}<div class="muted" style="margin-top:.6rem">Your plan</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% if not enabled %}<p class="muted">Online payment is not set up yet. To change plans, contact us.</p>{% endif %}
+<p class="muted">The first month of a paid plan is refunded in full if you ask.</p>
+{% endblock %}

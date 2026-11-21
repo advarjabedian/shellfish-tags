@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Tags just added{% endblock %}
+{% block content %}
+<h1>{{ scans|length }} tag{{ scans|length|pluralize }} added</h1>
+
+<div class="card">
+  <p>
+    {% if counts.waiting %}<span class="spinner"></span> {{ counts.waiting }} still being read. {% endif %}
+    {% if counts.read %}{{ counts.read }} to check. {% endif %}
+    {% if counts.confirmed %}{{ counts.confirmed }} confirmed. {% endif %}
+    {% if counts.failed %}{{ counts.failed }} could not be read. {% endif %}
+  </p>
+  <div class="actions">
+    {% if first_to_check %}<a class="btn" href="{% url 'tags:scan' first_to_check.pk %}">Check them</a>{% endif %}
+    <a class="btn secondary" href="{% url 'tags:log' %}?batch={{ batch }}&amp;format=csv">Download as a spreadsheet</a>
+  </div>
+  <p class="muted">Checking each tag takes a few seconds: fields the reader found hard to read are highlighted.</p>
+</div>
+
+<div class="thumbs large">
+  {% for scan in scans %}
+  <a class="thumb" href="{% url 'tags:scan' scan.pk %}">
+    <img src="{% url 'tags:scan_photo' scan.pk %}" alt="Tag {{ forloop.counter }}" loading="lazy">
+    <span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+{% if waiting %}
+<script>setTimeout(function () { location.reload(); }, 4000);</script>
+{% endif %}
+{% endblock %}

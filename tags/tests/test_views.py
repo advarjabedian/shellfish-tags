@@ -106,8 +106,9 @@ class UploadTests(AppTestCase):
     def test_several_photos_make_several_tags(self):
         photos = [upload_file((10, 10, 10), "a.jpg"), upload_file((90, 90, 90), "b.jpg")]
         response = self.client.post(reverse("tags:upload"), {"photos": photos, "received_on": "2026-11-20"})
-        self.assertRedirects(response, reverse("tags:dashboard"))
-        self.assertEqual(TagScan.objects.filter(status=TagScan.READ).count(), 2)
+        batch = TagScan.objects.first().batch
+        self.assertRedirects(response, reverse("tags:batch", args=[batch]))
+        self.assertEqual(TagScan.objects.filter(status=TagScan.READ, batch=batch).count(), 2)
 
     def test_a_file_that_is_not_a_photo_is_refused_with_a_reason(self):
         bad = SimpleUploadedFile("notes.pdf", b"%PDF-1.4", content_type="application/pdf")
@@ -145,7 +146,7 @@ class ReviewTests(AppTestCase):
 
     def test_confirming_saves_corrections_and_keeps_what_the_reader_said(self):
         response = self.client.post(self.url, self.confirm_data(self.scan, harvest_area="Sample Bay, Area 7"))
-        self.assertRedirects(response, reverse("tags:log"))
+        self.assertRedirects(response, reverse("tags:batch", args=[self.scan.batch]))
         self.scan.refresh_from_db()
         self.assertEqual(self.scan.status, TagScan.CONFIRMED)
         self.assertEqual(self.scan.harvest_area, "Sample Bay, Area 7")

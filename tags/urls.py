@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("upload/", views.upload, name="upload"),
     path("log/", views.log, name="log"),
+    path("batch/<str:batch>/", views.batch_detail, name="batch"),
     path("tags/<int:pk>/", views.scan_detail, name="scan"),
     path("tags/<int:pk>/status/", views.scan_status, name="scan_status"),
     path("tags/<int:pk>/photo/", views.scan_photo, name="scan_photo"),

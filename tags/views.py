@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import uuid
 from datetime import timedelta
 
 from django.conf import settings
@@ -13,6 +14,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts import plans
 from accounts.views import company_required
 
 from . import jobs
@@ -57,9 +59,20 @@ def dashboard(request):
 @company_required
 def upload(request):
     form = UploadForm(request.POST or None, request.FILES or None)
+    allowance = plans.remaining(request.company)
     if request.method == "POST" and form.is_valid():
         created, skipped = [], []
-        for photo in form.cleaned_data["photos"]:
+        batch = uuid.uuid4().hex
+        photos = form.cleaned_data["photos"]
+        if len(photos) > allowance:
+            over = len(photos) - allowance
+            messages.warning(
+                request,
+                f"{over} photo{'s' if over != 1 else ''} not read: this month's allowance "
+                f"({plans.plan_for(request.company).monthly_tags} tags) is used up. See Plan and billing.",
+            )
+            photos = photos[:allowance]
+        for photo in photos:
             data = photo.read()
             digest = hashlib.sha256(data).hexdigest()
             existing = _scans(request).filter(photo_sha256=digest).first()
@@ -72,7 +85,7 @@ def upload(request):
                 skipped.append((photo.name, str(exc)))
                 continue
             scan = TagScan(
-                company=request.company, uploaded_by=request.user, photo_sha256=digest,
+                company=request.company, uploaded_by=request.user, photo_sha256=digest, batch=batch,
                 original_name=photo.name[:255], received_on=form.cleaned_data["received_on"],
                 supplier=form.cleaned_data["supplier"], invoice_ref=form.cleaned_data["invoice_ref"],
             )
@@ -85,9 +98,25 @@ def upload(request):
         if len(created) == 1:
             return redirect("tags:scan", pk=created[0].pk)
         if created:
-            messages.success(request, f"{len(created)} tags are being read.")
-            return redirect("tags:dashboard")
-    return render(request, "tags/upload.html", {"form": form})
+            return redirect("tags:batch", batch=batch)
+    return render(request, "tags/upload.html", {
+        "form": form,
+        "allowance": allowance,
+        "plan": plans.plan_for(request.company),
+    })
+
+
+@company_required
+def batch_detail(request, batch):
+    scans = list(_scans(request).filter(batch=batch).order_by("id"))
+    if not scans:
+        raise Http404("No such batch.")
+    counts = {status: sum(s.status == status for s in scans) for status, _ in TagScan.STATUSES}
+    first_to_check = next((s for s in scans if s.status == TagScan.READ), None)
+    return render(request, "tags/batch.html", {
+        "batch": batch, "scans": scans, "counts": counts, "first_to_check": first_to_check,
+        "waiting": counts[TagScan.WAITING] > 0,
+    })
 
 
 @company_required
@@ -123,8 +152,14 @@ def scan_detail(request, pk):
                     )
                 else:
                     messages.success(request, "Confirmed and added to the receiving log.")
-                nxt = _scans(request).filter(status=TagScan.READ).exclude(pk=scan.pk).order_by("id").first()
-                return redirect("tags:scan", pk=nxt.pk) if nxt else redirect("tags:log")
+                # Next tag to check: from the same batch first, then any other.
+                to_check = _scans(request).filter(status=TagScan.READ).exclude(pk=scan.pk).order_by("id")
+                nxt = (to_check.filter(batch=scan.batch).first() if scan.batch else None) or to_check.first()
+                if nxt:
+                    return redirect("tags:scan", pk=nxt.pk)
+                if scan.batch:
+                    return redirect("tags:batch", batch=scan.batch)
+                return redirect("tags:log")
             messages.success(request, "Saved.")
             return redirect("tags:scan", pk=scan.pk)
     else:
@@ -205,6 +240,9 @@ def _filtered(request):
         for column in SEARCH_COLUMNS:
             match |= Q(**{f"{column}__icontains": q})
         scans = scans.filter(match)
+    batch = request.GET.get("batch", "").strip()
+    if batch:
+        scans = scans.filter(batch=batch)
     status = request.GET.get("status", "")
     if status in dict(TagScan.STATUSES):
         scans = scans.filter(status=status)

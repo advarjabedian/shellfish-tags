@@ -3,12 +3,21 @@
 {% block content %}
 <div class="card narrow" style="max-width:560px">
   <h1>Add tags</h1>
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+  {% if allowance == 0 %}
+  <ul class="messages"><li class="warning">This month's {{ plan.monthly_tags }} tags are used up. <a href="{% url 'billing' %}">Change plan</a> to keep reading.</li></ul>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" id="upload-form">{% csrf_token %}
     {{ form.non_field_errors }}
     <div class="field">
-      {{ form.photos.label_tag }}
-      <input type="file" name="photos" id="id_photos" accept="image/*" multiple required>
-      <div class="help">{{ form.photos.help_text }} On a phone, choosing "Take Photo" opens the camera. One tag per photo, filling the frame.</div>
+      <label>Tag photos</label>
+      <div class="actions" style="margin-top:0">
+        <label class="btn" for="camera">Take photos</label>
+        <label class="btn secondary" for="library">Choose photos</label>
+      </div>
+      <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+      <input type="file" name="photos" id="library" accept="image/*" multiple hidden>
+      <div class="help">One tag per photo, filling the frame, in good light. Take as many as you like, then press "Read these tags".</div>
+      <div id="picked" class="thumbs"></div>
       {{ form.photos.errors }}
     </div>
     <div class="grid2">
@@ -17,7 +26,52 @@
     </div>
     <div class="field">{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}
       <div class="help">These apply to every photo in this batch. Leave blank if they differ.</div></div>
-    <div class="actions"><button class="btn" type="submit">Read these tags</button></div>
+    <div class="actions"><button class="btn" type="submit" id="submit" disabled>Read these tags</button></div>
+    <p class="muted">{{ allowance }} tag{{ allowance|pluralize }} left this month on the {{ plan.name }} plan.</p>
   </form>
 </div>
+
+<script>
+// Photos from the camera (one at a time) and from the library (several at once) are gathered
+// into one list, shown as thumbnails, and sent together in the "photos" field.
+(function () {
+  var camera = document.getElementById("camera");
+  var library = document.getElementById("library");
+  var picked = document.getElementById("picked");
+  var submit = document.getElementById("submit");
+  var files = [];
+  if (typeof DataTransfer === "undefined") {   // very old browsers: library input only
+    camera.parentNode.querySelector("label[for=camera]").style.display = "none";
+    library.addEventListener("change", function () { submit.disabled = !library.files.length; });
+    return;
+  }
+  function render() {
+    var dt = new DataTransfer();
+    files.forEach(function (f) { dt.items.add(f); });
+    library.files = dt.files;
+    picked.innerHTML = "";
+    files.forEach(function (f, i) {
+      var box = document.createElement("div"); box.className = "thumb";
+      var img = document.createElement("img"); img.src = URL.createObjectURL(f); img.alt = f.name;
+      var del = document.createElement("button"); del.type = "button"; del.textContent = "×";
+      del.setAttribute("aria-label", "Remove photo " + (i + 1));
+      del.onclick = function () { files.splice(i, 1); render(); };
+      box.append(img, del); picked.appendChild(box);
+    });
+    submit.disabled = files.length === 0;
+    submit.textContent = files.length ? "Read these " + files.length + " tag" + (files.length === 1 ? "" : "s") : "Read these tags";
+  }
+  function add(input) {
+    Array.prototype.forEach.call(input.files, function (f) { files.push(f); });
+    if (input === camera) camera.value = "";
+    render();
+  }
+  camera.addEventListener("change", function () { add(camera); });
+  library.addEventListener("change", function () {
+    var chosen = Array.prototype.slice.call(library.files);
+    files = files.concat(chosen.filter(function (f) { return files.indexOf(f) < 0; }));
+    render();
+  });
+})();
+</script>
 {% endblock %}

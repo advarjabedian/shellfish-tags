@@ -146,3 +146,27 @@ RUN_JOBS_INLINE = env_bool("RUN_JOBS_INLINE", False)
 
 # A tag is kept this many days after its container is emptied (NSSP Model Ordinance, Chapter X .05).
 TAG_RETENTION_DAYS = 90
+
+# --- Billing (Stripe) -----------------------------------------------------------------------
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+STRIPE_PRICE_RESTAURANT = os.environ.get("STRIPE_PRICE_RESTAURANT", "")
+STRIPE_PRICE_DEALER = os.environ.get("STRIPE_PRICE_DEALER", "")
+
+# --- Email ----------------------------------------------------------------------------------
+# Without EMAIL_HOST, mail is printed to the console (local work) instead of sent.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 20
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Shellfish tags <alerts@localhost>")
+# The full address of the site, for links in emails (no trailing slash).
+SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000").rstrip("/")
+# Commercial email must carry a postal address (CAN-SPAM). Alerts are not sent without it.
+MAIL_POSTAL_ADDRESS = os.environ.get("MAIL_POSTAL_ADDRESS", "")

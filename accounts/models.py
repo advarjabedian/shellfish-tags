@@ -14,6 +14,15 @@ class Company(models.Model):
     cert_number = models.CharField("Shellfish certificate number", max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Billing. Stripe is the source of truth; the webhook keeps these in step. Staff may set a
+    # plan by hand (with no subscription ID) for a pilot.
+    plan = models.CharField(max_length=20, default="free",
+                            choices=[("free", "Free"), ("restaurant", "Restaurant"), ("dealer", "Dealer")])
+    stripe_customer_id = models.CharField(max_length=80, blank=True)
+    stripe_subscription_id = models.CharField(max_length=80, blank=True)
+    subscription_status = models.CharField(max_length=30, blank=True)
+    current_period_end = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         verbose_name_plural = "companies"
         ordering = ["name"]
