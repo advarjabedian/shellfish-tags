@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Set up your business{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Set up your business</h1>
+  <p class="muted">This login is not attached to a business yet. Tags, the receiving log and the plan all belong to a business.</p>
+  <form method="post">{% csrf_token %}
+    {% for field in form %}
+    <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endfor %}
+    <div class="actions"><button class="btn" type="submit">Continue</button></div>
+  </form>
+</div>
+{% endblock %}

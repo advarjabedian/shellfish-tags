@@ -1,11 +1,14 @@
 from functools import wraps
 
+from urllib.parse import urlencode
+
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 
-from .forms import SignupForm
+from .forms import BusinessForm, SignupForm
 
 
 def company_required(view):
@@ -16,9 +19,7 @@ def company_required(view):
     def wrapped(request, *args, **kwargs):
         profile = getattr(request.user, "profile", None)
         if profile is None:
-            return HttpResponseForbidden(
-                "This login is not attached to a business yet. Ask whoever set up your account."
-            )
+            return redirect(f"{reverse('business_setup')}?{urlencode({'next': request.get_full_path()})}")
         request.company = profile.company
         return view(request, *args, **kwargs)
 
@@ -33,3 +34,18 @@ def signup(request):
         login(request, form.save())
         return redirect("tags:dashboard")
     return render(request, "accounts/signup.html", {"form": form})
+
+
+@login_required
+def business_setup(request):
+    """A login with no business sets one up here, then carries on where it was going."""
+    if getattr(request.user, "profile", None) is not None:
+        return redirect("tags:dashboard")
+    form = BusinessForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save(request.user)
+        nxt = request.GET.get("next", "")
+        if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+            return redirect(nxt)
+        return redirect("tags:dashboard")
+    return render(request, "accounts/business_setup.html", {"form": form})

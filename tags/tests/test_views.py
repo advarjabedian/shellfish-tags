@@ -73,9 +73,16 @@ class AccessTests(AppTestCase):
         self.assertNotIn(b"SAMPLE", self.client.get(reverse("tags:log") + "?format=csv").content)
         self.assertTrue(TagScan.objects.filter(pk=scan.pk).exists())
 
-    def test_a_login_without_a_company_is_turned_away(self):
+    def test_a_login_without_a_business_sets_one_up_then_carries_on(self):
         self.user.profile.delete()
-        self.assertEqual(self.client.get(reverse("tags:dashboard")).status_code, 403)
+        response = self.client.get(reverse("tags:upload"))
+        setup = reverse("business_setup") + "?next=%2Fapp%2Fupload%2F"
+        self.assertRedirects(response, setup)
+        response = self.client.post(setup, {"company_name": "Admin Test Co", "kind": "dealer", "state": "CA"})
+        self.assertRedirects(response, reverse("tags:upload"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.profile.company.name, "Admin Test Co")
+        self.assertRedirects(self.client.get(reverse("business_setup")), reverse("tags:dashboard"))
 
 
 class UploadTests(AppTestCase):

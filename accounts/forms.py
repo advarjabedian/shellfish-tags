@@ -36,3 +36,18 @@ class SignupForm(forms.Form):
         )
         Profile.objects.create(user=user, company=company)
         return user
+
+
+class BusinessForm(forms.Form):
+    """Attach a login that has no business yet (an admin made with createsuperuser, say) to a new one."""
+
+    company_name = forms.CharField(label="Business name", max_length=200)
+    kind = forms.ChoiceField(label="Type of business", choices=Company.KINDS)
+    state = forms.ChoiceField(label="State", choices=STATE_CHOICES)
+
+    @transaction.atomic
+    def save(self, user):
+        data = self.cleaned_data
+        company = Company.objects.create(name=data["company_name"], kind=data["kind"], state=data["state"])
+        Profile.objects.create(user=user, company=company)
+        return company
