@@ -20,6 +20,7 @@ urlpatterns = [
     path("stripe/webhook/", billing.webhook, name="stripe_webhook"),
     path("app/", include("tags.urls")),
     path("app/recalls/", include("recalls.urls")),
+    path("app/leads/", include("leads.urls")),
     path("signup/", account_views.signup, name="signup"),
     path("app/business/", account_views.business_setup, name="business_setup"),
     path("app/settings/", account_views.company_settings, name="company_settings"),

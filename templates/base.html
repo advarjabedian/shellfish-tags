@@ -16,7 +16,10 @@
   {% with path=request.path %}
   <nav>
     {% if user.is_authenticated %}
-    <a href="{% url 'tags:dashboard' %}"{% if path|slice:":5" == "/app/" and not "/billing/" in path %} class="active" aria-current="page"{% endif %}>Tags</a>
+    <a href="{% url 'tags:dashboard' %}"{% if path|slice:":5" == "/app/" and not "/billing/" in path and not "/leads/" in path %} class="active" aria-current="page"{% endif %}>Tags</a>
+    {% endif %}
+    {% if user.is_superuser %}
+    <a href="{% url 'leads:list' %}"{% if path|slice:":11" == "/app/leads/" %} class="active" aria-current="page"{% endif %}>Leads</a>
     {% endif %}
     <a href="{% url 'watch:index' %}"{% if path|slice:":10" == "/closures/" %} class="active" aria-current="page"{% endif %}>Closures</a>
   </nav>
