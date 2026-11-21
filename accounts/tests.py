@@ -98,6 +98,12 @@ class StripeTests(TestCase):
         self.assertContains(page, "0 of 25 tags read this month")
         self.assertContains(page, "Dealer")
 
+    @override_settings(STRIPE_PRICE_RESTAURANT="")
+    def test_a_plan_without_a_stripe_price_is_not_offered(self):
+        page = self.client.get(reverse("billing"))
+        self.assertContains(page, "$99 a month")
+        self.assertNotContains(page, "$29 a month")
+
     @override_settings(STRIPE_SECRET_KEY="")
     def test_without_stripe_the_page_says_so(self):
         self.assertContains(self.client.get(reverse("billing")), "Online payment is not set up yet")

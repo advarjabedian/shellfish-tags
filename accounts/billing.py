@@ -43,7 +43,9 @@ def billing_page(request):
         "company": company,
         "plan": plan,
         "used": tags_this_month(company),
-        "plans": [PLANS[k] for k in ("free", *PAID)],
+        # Only plans that can be bought (have a Stripe price), plus Free and whatever plan is current.
+        "plans": [PLANS[k] for k in ("free", *PAID)
+                  if k == "free" or PLANS[k].stripe_price or k == plan.key or not enabled()],
         "enabled": enabled(),
     })
 
