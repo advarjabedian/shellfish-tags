@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Add tags{% endblock %}
+{% block content %}
+<div class="card narrow" style="max-width:560px">
+  <h1>Add tags</h1>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="field">
+      {{ form.photos.label_tag }}
+      <input type="file" name="photos" id="id_photos" accept="image/*" multiple required>
+      <div class="help">{{ form.photos.help_text }} On a phone, choosing "Take Photo" opens the camera. One tag per photo, filling the frame.</div>
+      {{ form.photos.errors }}
+    </div>
+    <div class="grid2">
+      <div class="field">{{ form.received_on.label_tag }}{{ form.received_on }}{{ form.received_on.errors }}</div>
+      <div class="field">{{ form.invoice_ref.label_tag }}{{ form.invoice_ref }}{{ form.invoice_ref.errors }}</div>
+    </div>
+    <div class="field">{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}
+      <div class="help">These apply to every photo in this batch. Leave blank if they differ.</div></div>
+    <div class="actions"><button class="btn" type="submit">Read these tags</button></div>
+  </form>
+</div>
+{% endblock %}

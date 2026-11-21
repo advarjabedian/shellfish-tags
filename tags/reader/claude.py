@@ -1,0 +1,189 @@
+"""Reading one tag photo with Claude.
+
+One request per photo: the image and a short instruction go in, JSON constrained to the tag
+schema comes out. `read_tag` is the only entry point; the views and the accuracy test both use it.
+"""
+
+import base64
+import json
+import time
+from dataclasses import dataclass, field
+
+import anthropic
+from django.conf import settings
+
+from . import images
+from .fields import FIELD_KEYS, FIELDS, TAG_TYPES
+from .normalize import clean_reading
+
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+SYSTEM_PROMPT = """\
+You read shellfish identification tags for a seafood dealer's receiving records.
+
+In the United States every container of oysters, clams, mussels or scallops in the shell carries \
+a tag: a harvester tag written by whoever harvested it, or a dealer tag printed or written by a \
+certified dealer. The dealer who receives the container copies the tag into a receiving record, \
+and during a recall or an illness investigation regulators trace product by those records. A \
+wrong harvest date, harvest area or certification number sends a traceback to the wrong place, \
+so an honest blank is worth more here than a confident guess.
+
+You are given one photo of one tag. Transcribe what is written on it into the fields.
+
+- Copy values as written. Do not correct spelling, expand abbreviations or fill a field from \
+what is usual for that dealer or area.
+- Tags are often wet, smudged, creased, handwritten or photographed at an angle. When a field \
+has something written but you cannot read it with confidence, give your best reading and add \
+the field's name to uncertain_fields. When a character could be one of two (1 or 7, 0 or 6, \
+5 or S), that field is uncertain.
+- When a field is not on the tag, or its box was left empty, return null for it. Never carry a \
+value from one field into another to fill a gap.
+- Dates: return YYYY-MM-DD. US tags write the month first. If the year is missing or the date \
+is ambiguous, return what is written in other_text, leave the date null and mark it uncertain.
+- tag_type is "harvester" for a harvester's tag, "dealer" for a certified dealer's tag, and \
+"unknown" when the photo does not show which.
+- If the photo is not a shellfish tag at all, return tag_type "unknown" with every field null \
+and say what the photo shows in other_text.
+"""
+
+USER_PROMPT = "Read this shellfish tag."
+
+
+def _schema():
+    nullable = {"type": ["string", "null"]}
+    properties = {"tag_type": {"type": "string", "enum": list(TAG_TYPES)}}
+    for f in FIELDS:
+        properties[f.key] = {**nullable, "description": f.describe}
+    properties["uncertain_fields"] = {
+        "type": "array",
+        "items": {"type": "string", "enum": list(FIELD_KEYS)},
+        "description": "Names of fields whose value was hard to read.",
+    }
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+TAG_SCHEMA = _schema()
+
+
+class ReaderError(Exception):
+    """The tag could not be read. `str(exc)` is safe to show to the person who uploaded it."""
+
+    def __init__(self, message, *, retryable=False):
+        super().__init__(message)
+        self.retryable = retryable
+
+
+@dataclass
+class Reading:
+    tag_type: str
+    fields: dict
+    uncertain: list
+    raw: dict = field(default_factory=dict)
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    seconds: float = 0.0
+
+
+def _client():
+    # Credentials come from the environment (ANTHROPIC_API_KEY in .env or on the host).
+    return anthropic.Anthropic()
+
+
+def _supports_server_fallback(model):
+    # Claude Haiku 5.5 has no server-side fallback; a `fallbacks` entry would not help there.
+    return not model.startswith("claude-haiku")
+
+
+def _send(client, model, effort, jpeg):
+    request = dict(
+        model=model,
+        max_tokens=16000,
+        system=SYSTEM_PROMPT,
+        messages=[{
+            "role": "user",
+            "content": [
+                {
+                    "type": "image",
+                    "source": {
+                        "type": "base64",
+                        "media_type": "image/jpeg",
+                        "data": base64.standard_b64encode(jpeg).decode("ascii"),
+                    },
+                },
+                {"type": "text", "text": USER_PROMPT},
+            ],
+        }],
+        output_config={
+            "effort": effort,
+            "format": {"type": "json_schema", "schema": TAG_SCHEMA},
+        },
+    )
+    if _supports_server_fallback(model):
+        # If a safety classifier declines the request, the API retries it on the model Anthropic
+        # recommends instead of handing back a refusal.
+        return client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **request)
+    return client.messages.create(**request)
+
+
+def read_tag(photo, *, model=None, effort=None, client=None):
+    """Read one tag photo (raw upload bytes). Returns a Reading or raises ReaderError."""
+    model = model or settings.TAG_READER_MODEL
+    effort = effort or settings.TAG_READER_EFFORT
+    try:
+        jpeg, _, _ = images.prepare(photo)
+    except images.NotAnImage as exc:
+        raise ReaderError(str(exc)) from exc
+
+    started = time.monotonic()
+    try:
+        response = _send(client or _client(), model, effort, jpeg)
+    except anthropic.AuthenticationError as exc:
+        raise ReaderError("The tag reader is not set up: the API key was rejected.") from exc
+    except anthropic.PermissionDeniedError as exc:
+        raise ReaderError("The tag reader's API key is not allowed to use this model.") from exc
+    except anthropic.NotFoundError as exc:
+        raise ReaderError(f"The tag reader is set to a model that does not exist ({model}).") from exc
+    except anthropic.RateLimitError as exc:
+        raise ReaderError("The tag reader is busy. Try again in a minute.", retryable=True) from exc
+    except anthropic.BadRequestError as exc:
+        raise ReaderError(f"The tag reader rejected the photo: {exc.message}") from exc
+    except anthropic.APIStatusError as exc:
+        raise ReaderError(
+            "The tag reader had a problem on its side. Try again.", retryable=exc.status_code >= 500
+        ) from exc
+    except anthropic.APIConnectionError as exc:
+        raise ReaderError("The tag reader could not be reached. Check the connection and try again.",
+                          retryable=True) from exc
+    except anthropic.AnthropicError as exc:
+        # Raised before any request is sent, for example when no credentials are configured.
+        raise ReaderError("The tag reader is not set up: no API key was found.") from exc
+    seconds = time.monotonic() - started
+
+    if response.stop_reason == "refusal":
+        raise ReaderError("The tag reader declined to read this photo.")
+    if response.stop_reason == "max_tokens":
+        raise ReaderError("The tag reader ran out of room before finishing. Try again.", retryable=True)
+    text = next((b.text for b in response.content if b.type == "text"), "")
+    try:
+        raw = json.loads(text)
+    except (TypeError, ValueError) as exc:
+        raise ReaderError("The tag reader's answer could not be understood. Try again.",
+                          retryable=True) from exc
+
+    cleaned = clean_reading(raw)
+    return Reading(
+        tag_type=cleaned["tag_type"],
+        fields=cleaned["fields"],
+        uncertain=cleaned["uncertain"],
+        raw=raw if isinstance(raw, dict) else {},
+        model=response.model,
+        input_tokens=response.usage.input_tokens,
+        output_tokens=response.usage.output_tokens,
+        seconds=round(seconds, 2),
+    )

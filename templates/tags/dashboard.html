@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="actions" style="margin:0 0 1rem">
+  <a class="btn" href="{% url 'tags:upload' %}">Add tags</a>
+</div>
+
+<div class="tiles">
+  <a class="tile" href="{% url 'tags:log' %}?status=read"><span class="n">{{ to_check_count }}</span><span class="t">waiting to be checked</span></a>
+  <a class="tile" href="{% url 'tags:log' %}?status=confirmed&amp;held=1"><span class="n">{{ held_count }}</span><span class="t">containers not yet emptied</span></a>
+  <a class="tile" href="{% url 'tags:log' %}?status=confirmed"><span class="n">{{ discardable_count }}</span><span class="t">paper tags past 90 days</span></a>
+  <a class="tile" href="{% url 'tags:log' %}"><span class="n">{{ total_count }}</span><span class="t">tags on record</span></a>
+</div>
+
+{% if to_check %}
+<h2>To check</h2>
+<div class="table-wrap"><table>
+  <tr><th>Received</th><th>Shellfish</th><th>Harvest area</th><th>Harvested</th><th>Status</th><th></th></tr>
+  {% for scan in to_check %}
+  <tr>
+    <td>{{ scan.received_on|date:"m/d/Y" }}</td>
+    <td>{{ scan.species|default:"—" }}</td>
+    <td>{{ scan.harvest_area|default:"—" }}{% if scan.harvest_state %}, {{ scan.harvest_state }}{% endif %}</td>
+    <td>{{ scan.harvest_date|date:"m/d/Y"|default:"—" }}</td>
+    <td><span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span></td>
+    <td><a href="{% url 'tags:scan' scan.pk %}">Check</a></td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% elif total_count == 0 %}
+<div class="card">
+  <h2 style="margin-top:0">Start with one tag</h2>
+  <p>Take a photo of a shellfish tag, or upload one from this device. The fields are read for you; you check them and confirm.</p>
+  <p class="muted">Keep the paper tag. The rules still require it for 90 days after the container is emptied. This record is what lets you find it, and answer a recall, in seconds.</p>
+</div>
+{% else %}
+<p class="muted">Nothing is waiting to be checked.</p>
+{% endif %}
+
+{% if recent %}
+<h2>Recently confirmed</h2>
+<div class="table-wrap"><table>
+  <tr><th>Received</th><th>Shellfish</th><th>Harvest area</th><th>Harvested</th><th>Dealer certificate</th></tr>
+  {% for scan in recent %}
+  <tr>
+    <td><a href="{% url 'tags:scan' scan.pk %}">{{ scan.received_on|date:"m/d/Y" }}</a></td>
+    <td>{{ scan.species }}</td>
+    <td>{{ scan.harvest_area }}{% if scan.harvest_state %}, {{ scan.harvest_state }}{% endif %}</td>
+    <td>{{ scan.harvest_date|date:"m/d/Y" }}</td>
+    <td>{{ scan.dealer_cert }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

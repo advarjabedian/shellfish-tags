@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Sign in</h1>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<ul class="messages"><li class="error">That email and password did not match.</li></ul>{% endif %}
+    <div class="field"><label for="id_username">Email</label>
+      <input type="text" name="username" id="id_username" autocomplete="username" autofocus required></div>
+    <div class="field"><label for="id_password">Password</label>
+      <input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="actions"><button class="btn" type="submit">Sign in</button></div>
+  </form>
+  <p class="muted">New here? <a href="{% url 'signup' %}">Create an account</a>.</p>
+</div>
+{% endblock %}

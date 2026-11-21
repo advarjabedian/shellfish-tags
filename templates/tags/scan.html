@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ scan }}{% endblock %}
+{% block content %}
+<h1>{{ scan.species|default:"Tag" }} <span class="pill {{ scan.status }}">{{ scan.get_status_display }}</span></h1>
+
+<div class="review">
+  <div class="photo">
+    <a href="{% url 'tags:scan_photo' scan.pk %}" target="_blank" rel="noopener">
+      <img src="{% url 'tags:scan_photo' scan.pk %}" alt="Photo of the tag">
+    </a>
+    <p class="muted">Tap the photo to open it full size. Keep the paper tag{% if scan.retain_until %} until {{ scan.retain_until|date:"m/d/Y" }}{% else %} for 90 days after the container is emptied{% endif %}.</p>
+  </div>
+
+  <div>
+    {% if waiting %}
+    <div class="card" id="waiting" data-status-url="{% url 'tags:scan_status' scan.pk %}">
+      {% if stuck %}
+      <p>Reading this tag is taking too long.</p>
+      <form method="post">{% csrf_token %}<button class="btn" name="action" value="reread">Read again</button></form>
+      {% else %}
+      <p><span class="spinner"></span> Reading the tag. This usually takes under a minute.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if scan.status == "failed" %}
+    <div class="card">
+      <p><strong>This tag could not be read.</strong> {{ scan.error }}</p>
+      <form method="post">{% csrf_token %}<button class="btn secondary" name="action" value="reread">Read again</button></form>
+      <p class="muted">You can also type the fields in below.</p>
+    </div>
+    {% endif %}
+
+    {% if not waiting or stuck %}
+    <form method="post" class="card">{% csrf_token %}
+      {{ form.non_field_errors }}
+      {% if scan.missing_fields and scan.status != "failed" %}
+      <ul class="messages"><li class="warning">Not found on the tag: {{ scan.missing_fields|join:", " }}. Check the photo; if the tag really is missing them, note it and tell your supplier.</li></ul>
+      {% endif %}
+
+      <h2 style="margin-top:0">What the tag says</h2>
+      <div class="field">{{ form.tag_type.label_tag }}{{ form.tag_type }}{{ form.tag_type.errors }}</div>
+      <div class="grid2">
+      {% for field in form %}{% if field.name in tag_field_keys %}
+        <div class="field{% if field.name in uncertain %} uncertain{% elif field.name in required and not field.value %} missing{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}
+            {% if field.name in uncertain %}<span class="flag uncertain">hard to read, check</span>
+            {% elif field.name in required and not field.value %}<span class="flag missing">required, not found</span>{% endif %}
+          </label>
+          {{ field }}{{ field.errors }}
+        </div>
+      {% endif %}{% endfor %}
+      </div>
+
+      <h2>Receiving</h2>
+      <div class="grid2">
+        <div class="field">{{ form.received_on.label_tag }}{{ form.received_on }}{{ form.received_on.errors }}</div>
+        <div class="field">{{ form.emptied_on.label_tag }}{{ form.emptied_on }}{{ form.emptied_on.errors }}
+          <div class="help">The 90 days for keeping the paper tag start here.</div></div>
+        <div class="field">{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}</div>
+        <div class="field">{{ form.invoice_ref.label_tag }}{{ form.invoice_ref }}{{ form.invoice_ref.errors }}</div>
+      </div>
+      <div class="field">{{ form.notes.label_tag }}{{ form.notes }}{{ form.notes.errors }}</div>
+
+      <div class="actions">
+        <button class="btn" name="action" value="confirm">{% if scan.status == "confirmed" %}Save{% else %}Confirm{% endif %}</button>
+        {% if scan.status != "confirmed" %}<button class="btn secondary" name="action" value="save">Save for later</button>{% endif %}
+        <button class="btn secondary" name="action" value="reread" formnovalidate>Read again</button>
+        <button class="btn danger" name="action" value="delete" formnovalidate onclick="return confirm('Delete this tag and its photo?')">Delete</button>
+      </div>
+      {% if scan.confirmed_at %}<p class="muted">Confirmed {{ scan.confirmed_at|date:"m/d/Y g:i a" }}{% if scan.confirmed_by %} by {{ scan.confirmed_by.get_username }}{% endif %}.</p>{% endif %}
+    </form>
+
+    <div class="card">
+      <h2 style="margin-top:0">Where it went</h2>
+      {% if movements %}
+      <div class="table-wrap"><table>
+        <tr><th>Date</th><th>What</th><th>Customer</th><th>Quantity</th><th>Invoice</th><th></th></tr>
+        {% for m in movements %}
+        <tr><td>{{ m.moved_on|date:"m/d/Y" }}</td><td>{{ m.get_kind_display }}</td><td>{{ m.customer }}</td><td>{{ m.quantity }}</td><td>{{ m.reference }}</td>
+          <td><form class="inline" method="post" action="{% url 'tags:movement_delete' scan.pk m.pk %}">{% csrf_token %}<button class="btn small danger">Remove</button></form></td></tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="muted">Nothing recorded yet. Sales recorded here are what a recall is checked against.</p>{% endif %}
+      <form method="post" action="{% url 'tags:movement_add' scan.pk %}" style="margin-top:.8rem">{% csrf_token %}
+        <div class="filters">
+          {% for field in movement_form %}<div>{{ field.label_tag }}{{ field }}</div>{% endfor %}
+          <div><button class="btn secondary" type="submit">Add</button></div>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if waiting and not stuck %}
+<script>
+(function () {
+  var box = document.getElementById("waiting");
+  var tries = 0;
+  function check() {
+    fetch(box.dataset.statusUrl, {credentials: "same-origin"})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.status !== "waiting" || ++tries > 90) { location.reload(); } else { setTimeout(check, 2000); }
+      })
+      .catch(function () { setTimeout(check, 4000); });
+  }
+  setTimeout(check, 1500);
+})();
+</script>
+{% endif %}
+{% endblock %}

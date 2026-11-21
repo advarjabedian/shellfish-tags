@@ -1,0 +1,47 @@
+"""Score saved readings against a hand-checked truth file.
+
+    python manage.py score_tags --truth data/eval/truth.csv --results data/eval/results.csv
+
+Makes no API calls. Prints accuracy per model and per field, and writes every disagreement to a
+CSV so the misreads can be looked at one by one.
+"""
+
+from pathlib import Path
+
+from django.core.management.base import BaseCommand, CommandError
+
+from tags import evalkit
+
+
+class Command(BaseCommand):
+    help = "Compare read_tags results with a truth file and report accuracy per field."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--truth", default="data/eval/truth.csv")
+        parser.add_argument("--results", default="data/eval/results.csv")
+        parser.add_argument("--mismatches", default="data/eval/mismatches.csv")
+
+    def handle(self, *args, **opts):
+        for name in ("truth", "results"):
+            if not Path(opts[name]).exists():
+                raise CommandError(f"{opts[name]} does not exist.")
+        truth = {row["file"]: row for row in evalkit.read_csv(opts["truth"])}
+        results = evalkit.read_csv(opts["results"])
+        # A later row for the same photo and model replaces an earlier one (a retried read).
+        latest = {(row["file"], row["model"]): row for row in results}
+        pairs = [(model, truth[file], row) for (file, model), row in latest.items() if file in truth]
+        unscored = sorted({file for file, _ in latest} - set(truth))
+        if not pairs:
+            raise CommandError("No photo appears in both files. Check the 'file' column in each.")
+
+        scores, mismatches = evalkit.score(pairs)
+        self.stdout.write(evalkit.report(scores))
+        if unscored:
+            self.stdout.write(self.style.WARNING(
+                f"{len(unscored)} photo(s) have readings but no truth row and were not scored."))
+        evalkit.write_csv(
+            opts["mismatches"],
+            ["file", "model", "field", "problem", "truth", "reader", "reader_flagged_uncertain"],
+            mismatches,
+        )
+        self.stdout.write(f"{len(mismatches)} disagreement(s) written to {opts['mismatches']}.")

@@ -1,0 +1,107 @@
+"""Cleaning what the model returns, and comparing two readings of the same field.
+
+`clean_reading` turns the model's JSON into values safe to store. `same` decides whether two
+values agree for the accuracy test: it forgives case, spacing and punctuation, and nothing else,
+so a wrong digit in a certificate number is always a miss.
+"""
+
+import re
+from datetime import date, datetime
+
+from .fields import BY_KEY, CERT, DATE, FIELD_KEYS, FIELDS, QUANTITY, STATE, TAG_TYPES, UNKNOWN
+
+_DATE_FORMATS = ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%m-%d-%Y", "%m-%d-%y", "%m.%d.%Y", "%m.%d.%y")
+
+US_STATES = {
+    "alabama": "AL", "alaska": "AK", "california": "CA", "connecticut": "CT", "delaware": "DE",
+    "florida": "FL", "georgia": "GA", "hawaii": "HI", "louisiana": "LA", "maine": "ME",
+    "maryland": "MD", "massachusetts": "MA", "mississippi": "MS", "new hampshire": "NH",
+    "new jersey": "NJ", "new york": "NY", "north carolina": "NC", "oregon": "OR",
+    "rhode island": "RI", "south carolina": "SC", "texas": "TX", "virginia": "VA",
+    "washington": "WA",
+}
+_STATE_CODES = set(US_STATES.values())
+
+
+def parse_date(value):
+    """A date from ISO or US month-first text, or None. Never guesses a missing year."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value or "").strip()
+    if not text:
+        return None
+    for fmt in _DATE_FORMATS:
+        try:
+            parsed = datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+        if 2000 <= parsed.year <= 2100:
+            return parsed
+    return None
+
+
+def clean_state(value):
+    """Two-letter code when the text is a US state; otherwise the text as given (a country, say)."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not text:
+        return ""
+    if text.upper() in _STATE_CODES:
+        return text.upper()
+    return US_STATES.get(text.lower().rstrip("."), text)
+
+
+def clean_text(value, max_length):
+    text = re.sub(r"[ \t]+", " ", str(value or "")).strip()
+    return text[:max_length]
+
+
+def clean_reading(raw):
+    """The model's JSON -> {'tag_type', 'fields': {key: str}, 'uncertain': [keys]}.
+
+    Dates that cannot be parsed are kept out of the date field and reported as uncertain, with
+    the unparsed text moved to `other_text` so nothing the model saw is silently dropped.
+    """
+    raw = raw if isinstance(raw, dict) else {}
+    tag_type = raw.get("tag_type") if raw.get("tag_type") in TAG_TYPES else UNKNOWN
+    uncertain = [k for k in (raw.get("uncertain_fields") or []) if k in FIELD_KEYS]
+    values, leftovers = {}, []
+    for f in FIELDS:
+        value = raw.get(f.key)
+        if f.kind == DATE:
+            parsed = parse_date(value)
+            values[f.key] = parsed.isoformat() if parsed else ""
+            if value and not parsed:
+                leftovers.append(f"{f.label}: {value}")
+                if f.key not in uncertain:
+                    uncertain.append(f.key)
+        elif f.kind == STATE:
+            values[f.key] = clean_state(value)[: f.max_length]
+        else:
+            values[f.key] = clean_text(value, f.max_length)
+    if leftovers:
+        joined = "; ".join(filter(None, [values["other_text"], *leftovers]))
+        values["other_text"] = joined[: BY_KEY["other_text"].max_length]
+    return {"tag_type": tag_type, "fields": values, "uncertain": uncertain}
+
+
+def _squash(text):
+    return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+
+
+def comparable(key, value):
+    """The form of a value used for comparison in the accuracy test."""
+    kind = BY_KEY[key].kind
+    if kind == DATE:
+        parsed = parse_date(value)
+        return parsed.isoformat() if parsed else _squash(value)
+    if kind == STATE:
+        return _squash(clean_state(value))
+    if kind in (CERT, QUANTITY):
+        return _squash(value)
+    return _squash(value)
+
+
+def same(key, a, b):
+    return comparable(key, a) == comparable(key, b)
