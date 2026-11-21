@@ -69,6 +69,7 @@ class NormalizeTests(SimpleTestCase):
         self.assertTrue(same("harvest_area", "WILD CAUGHT N,Y SS-7", "SS-7"))
         self.assertTrue(same("harvest_area", "Laguna de Guerrero Negro, B.C.", "LAGUNA DE GUERRERO NEGRO, B.C. MÉXICO"))
         self.assertFalse(same("harvest_area", "Area 3", "Area 30"))
+        self.assertTrue(same("harvest_area", "LAGUNA DE GUERRERO NEGRO, B.C., MEXICO", "Laguna de Guerrero Negro, B.C., México"))
         self.assertFalse(same("harvest_area", "Oakland Bay - OB203", "WS10.213870"))
         self.assertFalse(same("lot_number", "6306008", "6306008.WS10.213870"))
 

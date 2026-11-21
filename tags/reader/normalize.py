@@ -6,6 +6,7 @@ so a wrong digit in a certificate number is always a miss.
 """
 
 import re
+import unicodedata
 from datetime import date, datetime
 
 from .fields import BY_KEY, CERT, DATE, FIELD_KEYS, FIELDS, QUANTITY, STATE, TAG_TYPES, UNKNOWN
@@ -86,8 +87,14 @@ def clean_reading(raw):
     return {"tag_type": tag_type, "fields": values, "uncertain": uncertain}
 
 
+def _plain(text):
+    """Lower case with accents removed, so MÉXICO and MEXICO compare equal."""
+    decomposed = unicodedata.normalize("NFKD", str(text or ""))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+
+
 def _squash(text):
-    return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+    return re.sub(r"[^a-z0-9]+", "", _plain(text))
 
 
 def comparable(key, value):
@@ -104,7 +111,7 @@ def comparable(key, value):
 
 
 def _words(text):
-    return re.findall(r"[a-z0-9]+", str(text or "").lower())
+    return re.findall(r"[a-z0-9]+", _plain(text))
 
 
 def _contains_words(longer, shorter):
