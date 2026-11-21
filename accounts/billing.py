@@ -60,6 +60,8 @@ def checkout(request):
         "mode": "subscription",
         "line_items": [{"price": plan.stripe_price, "quantity": 1}],
         "client_reference_id": str(company.pk),
+        # Lets a pilot customer (or a live test) enter a promotion code such as a free first month.
+        "allow_promotion_codes": True,
         "metadata": {"company_id": str(company.pk), "plan": plan.key},
         "subscription_data": {"metadata": {"company_id": str(company.pk), "plan": plan.key}},
         "success_url": _absolute(request, "billing") + "?done=1",

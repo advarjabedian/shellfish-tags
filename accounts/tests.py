@@ -112,6 +112,7 @@ class StripeTests(TestCase):
         self.assertEqual(params["line_items"], [{"price": "price_dealer", "quantity": 1}])
         self.assertEqual(params["client_reference_id"], str(self.company.pk))
         self.assertEqual(params["customer_email"], self.user.email)
+        self.assertTrue(params["allow_promotion_codes"])
 
     def test_an_unknown_plan_is_refused(self):
         response = self.client.post(reverse("billing_checkout"), {"plan": "free"}, follow=True)
