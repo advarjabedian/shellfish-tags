@@ -97,8 +97,14 @@ def portal(request):
     return redirect(session.url)
 
 
+def _plain(obj):
+    """Stripe hands back its own objects, which are not dicts; work on a plain copy."""
+    return obj.to_dict() if hasattr(obj, "to_dict") else (obj or {})
+
+
 def _apply_subscription(sub):
-    """Record a Stripe subscription object on its company."""
+    """Record a Stripe subscription (object or dict) on its company."""
+    sub = _plain(sub)
     metadata = sub.get("metadata") or {}
     company = Company.objects.filter(stripe_subscription_id=sub["id"]).first()
     if company is None and metadata.get("company_id"):
@@ -133,7 +139,7 @@ def webhook(request):
         )
     except (ValueError, stripe.SignatureVerificationError):
         return HttpResponseBadRequest("Bad signature.")
-    obj = event.data.object
+    obj = _plain(event.data.object)
     if event.type == "checkout.session.completed":
         company = Company.objects.filter(pk=(obj.get("client_reference_id") or 0)).first()
         if company and obj.get("customer"):

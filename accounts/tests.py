@@ -153,3 +153,53 @@ class StripeTests(TestCase):
             fake.return_value.construct_event.side_effect = stripe.SignatureVerificationError("bad", "sig")
             response = self.client.post(reverse("stripe_webhook"), data="{}", content_type="application/json")
         self.assertEqual(response.status_code, 400)
+
+
+@override_settings(STRIPE_SECRET_KEY="rk_test_x", STRIPE_WEBHOOK_SECRET="whsec_real_test")
+class RealStripeEventTests(TestCase):
+    """Signed with the real library and parsed by it: Stripe objects, not dicts."""
+
+    def setUp(self):
+        _, self.company = make_login()
+
+    def signed_post(self, event):
+        import hashlib
+        import hmac
+        import time
+        payload = json.dumps(event)
+        ts = int(time.time())
+        sig = hmac.new(b"whsec_real_test", f"{ts}.{payload}".encode(), hashlib.sha256).hexdigest()
+        return self.client.post(reverse("stripe_webhook"), data=payload, content_type="application/json",
+                                HTTP_STRIPE_SIGNATURE=f"t={ts},v1={sig}")
+
+    def subscription(self, status="active"):
+        return {"id": "sub_r", "object": "subscription", "customer": "cus_r", "status": status,
+                "metadata": {"company_id": str(self.company.pk), "plan": "restaurant"},
+                "items": {"object": "list", "data": [{"id": "si_1", "object": "subscription_item",
+                                                      "current_period_end": 1798761600}]}}
+
+    def test_a_signed_subscription_event_updates_the_plan(self):
+        response = self.signed_post({"id": "evt_1", "object": "event", "type": "customer.subscription.updated",
+                                     "data": {"object": self.subscription()}})
+        self.assertEqual(response.status_code, 200)
+        self.company.refresh_from_db()
+        self.assertEqual((self.company.plan, self.company.subscription_status), ("restaurant", "active"))
+        self.assertEqual(self.company.current_period_end.year, 2027)
+
+    def test_a_signed_checkout_event_fetches_the_subscription(self):
+        sub = stripe.Subscription.construct_from(self.subscription(), "rk_test_x")
+        with mock.patch("accounts.billing.client") as fake:
+            fake.return_value.construct_event.side_effect = stripe.StripeClient("rk_test_x").construct_event
+            fake.return_value.v1.subscriptions.retrieve.return_value = sub
+            response = self.signed_post({"id": "evt_2", "object": "event", "type": "checkout.session.completed",
+                                         "data": {"object": {"id": "cs_1", "object": "checkout.session",
+                                                             "client_reference_id": str(self.company.pk),
+                                                             "customer": "cus_r", "subscription": "sub_r"}}})
+        self.assertEqual(response.status_code, 200)
+        self.company.refresh_from_db()
+        self.assertEqual((self.company.plan, self.company.stripe_customer_id), ("restaurant", "cus_r"))
+
+    def test_a_wrongly_signed_event_is_refused(self):
+        response = self.client.post(reverse("stripe_webhook"), data="{}", content_type="application/json",
+                                    HTTP_STRIPE_SIGNATURE="t=1,v1=bad")
+        self.assertEqual(response.status_code, 400)
