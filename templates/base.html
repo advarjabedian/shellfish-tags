@@ -13,22 +13,21 @@
 <body>
 <header class="top">
   <a class="brand" href="/">Shellfish tags</a>
-  {% if not user.is_authenticated %}
-  <nav><a href="{% url 'watch:index' %}">Closures</a></nav>
-  <nav style="flex:0"><a href="{% url 'login' %}">Sign in</a></nav>
-  {% endif %}
-  {% if user.is_authenticated %}
+  {% with path=request.path %}
   <nav>
-    <a href="{% url 'tags:upload' %}">Add tags</a>
-    <a href="{% url 'tags:log' %}">Receiving log</a>
-    <a href="{% url 'recalls:list' %}">Recalls</a>
-    <a href="{% url 'watch:index' %}">Closures</a>
-    <a href="{% url 'billing' %}">Plan</a>
+    {% if user.is_authenticated %}
+    <a href="{% url 'tags:dashboard' %}"{% if path|slice:":5" == "/app/" and not "/billing/" in path %} class="active" aria-current="page"{% endif %}>Tags</a>
+    {% endif %}
+    <a href="{% url 'watch:index' %}"{% if path|slice:":10" == "/closures/" %} class="active" aria-current="page"{% endif %}>Closures</a>
   </nav>
+  {% endwith %}
+  {% if user.is_authenticated %}
   <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}
-    <span class="who">{{ user.profile.company.name|default:user.get_username }}</span>
+    <a class="who" href="{% url 'billing' %}" title="Plan and settings">{{ user.profile.company.name|default:user.get_username }}</a>
     <button class="link" type="submit">Sign out</button>
   </form>
+  {% else %}
+  <nav style="flex:0"><a href="{% url 'login' %}">Sign in</a></nav>
   {% endif %}
 </header>
 <main>

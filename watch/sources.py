@@ -30,6 +30,7 @@ class Reading:
     kind: str
     status: str          # "open" or "closed"
     detail: str = ""
+    geometry: dict = field(default=None, compare=False)   # GeoJSON, WGS84, simplified
 
 
 @dataclass
@@ -57,27 +58,56 @@ def _get_json(url, params=None):
 
 
 def query(layer_url, where="1=1", fields="*"):
-    """Every feature's attributes, paging past the service's record limit.
+    """Every feature's attributes, with its outline as GeoJSON under "__geometry__".
 
-    Hosted feature services page with resultOffset; older map services (Maine's) reject those
-    parameters, so they are asked once, and a response cut short there is an error, not a list.
+    Outlines come back in WGS84 (outSR 4326), simplified to about 50 m (maxAllowableOffset) and
+    rounded to 5 decimals, which keeps a state's map to a few hundred KB. Hosted feature services
+    page with resultOffset; older map services (Maine's) reject those parameters, so they are asked
+    once, and a response cut short there is an error, not a list.
     """
-    params = {"where": where, "outFields": fields, "returnGeometry": "false", "f": "json"}
+    params = {"where": where, "outFields": fields, "returnGeometry": "true", "outSR": "4326",
+              "maxAllowableOffset": "0.0005", "geometryPrecision": "5", "f": "geojson"}
+
+    def rows_of(data):
+        out = []
+        for feature in data.get("features", []):
+            row = dict(feature.get("properties") or {})
+            row["__geometry__"] = feature.get("geometry")
+            out.append(row)
+        return out
+
+    def cut_short(data):
+        return data.get("exceededTransferLimit") or (data.get("properties") or {}).get("exceededTransferLimit")
+
     if "/MapServer/" in layer_url:
         data = _get_json(f"{layer_url}/query", params)
-        if data.get("exceededTransferLimit"):
+        if cut_short(data):
             raise SourceError(f"{layer_url}: more features than the service returns at once")
-        return [f.get("attributes", {}) for f in data.get("features", [])]
+        return rows_of(data)
     rows, offset = [], 0
     while True:
         data = _get_json(f"{layer_url}/query", {
             **params, "resultOffset": offset, "resultRecordCount": PAGE, "orderByFields": "OBJECTID",
         })
-        batch = [f.get("attributes", {}) for f in data.get("features", [])]
+        batch = rows_of(data)
         rows.extend(batch)
-        if not data.get("exceededTransferLimit") or not batch:
+        if not cut_short(data) or not batch:
             return rows
         offset += len(batch)
+
+
+def merge_geometry(a, b):
+    """Two outlines of one area as a single MultiPolygon (either may be missing)."""
+    if not a or not b:
+        return a or b
+
+    def polygons(g):
+        if g["type"] == "Polygon":
+            return [g["coordinates"]]
+        if g["type"] == "MultiPolygon":
+            return list(g["coordinates"])
+        return []
+    return {"type": "MultiPolygon", "coordinates": polygons(a) + polygons(b)}
 
 
 def last_edit(layer_url):
@@ -106,7 +136,8 @@ def florida():
     rows = query(FL_LAYER, fields="Name,CLASS_NO,Status")
     readings = [
         Reading(key=_text(r.get("CLASS_NO")) or _text(r.get("Name")), name=_text(r.get("Name")),
-                kind="Harvest area", status="closed" if _text(r.get("Status")).lower() == "closed" else "open")
+                kind="Harvest area", status="closed" if _text(r.get("Status")).lower() == "closed" else "open",
+                geometry=r.get("__geometry__"))
         for r in rows if r.get("Name") or r.get("CLASS_NO")
     ]
     return Result(readings, last_edit(FL_LAYER))
@@ -121,7 +152,7 @@ def washington():
         readings.append(Reading(
             key=_text(r.get("ZONEID")) or _text(r.get("C_ZNAME")), name=_text(r.get("C_ZNAME")),
             kind="Biotoxin closure zone", status="closed" if closed else "open",
-            detail=f"Closed for: {species}" if closed else "",
+            detail=f"Closed for: {species}" if closed else "", geometry=r.get("__geometry__"),
         ))
     return Result(readings, last_edit(WA_LAYER))
 
@@ -138,6 +169,7 @@ def virginia():
             key=f"{_text(r.get('COND_NUM'))}/{section}", name=f"{name} ({_text(r.get('COND_NUM'))} {section})".strip(),
             kind="Conditional area", status="closed" if "closed" in status_text.lower() else "open",
             detail="; ".join(filter(None, [status_text, _text(r.get("CLOSED_PARAMETER"))])),
+            geometry=r.get("__geometry__"),
         ))
     return Result(readings, last_edit(VA_LAYER))
 
@@ -171,7 +203,12 @@ def maine():
             detail = (_text(r.get("CA_DETAIL")) or _text(r.get("ClosureDetails")) or _text(r.get("COMMENT_PUBLIC")))[:480]
             key = f"{layer}:{ident}"[:120]
             if key not in found:
-                found[key] = Reading(key=key, name=name, kind=kind, status="closed", detail=detail)
+                found[key] = Reading(key=key, name=name, kind=kind, status="closed", detail=detail,
+                                     geometry=r.get("__geometry__"))
+            else:
+                old = found[key]
+                found[key] = Reading(key=key, name=old.name, kind=old.kind, status="closed", detail=old.detail,
+                                     geometry=merge_geometry(old.geometry, r.get("__geometry__")))
         edited = last_edit(url)
         if edited and (newest is None or edited > newest):
             newest = edited

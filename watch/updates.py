@@ -53,7 +53,7 @@ def update_state(state, fetch=None):
             if area is None:
                 Area.objects.create(state=state, key=key, name=reading.name[:300], kind=reading.kind[:80],
                                     status=reading.status, detail=reading.detail[:500],
-                                    status_since=now, last_seen=now)
+                                    status_since=now, last_seen=now, geometry=reading.geometry)
                 if not baseline and reading.status == Area.CLOSED:
                     # A new closure on a list source, or a new area already closed.
                     area = Area.objects.get(state=state, key=key)
@@ -71,6 +71,8 @@ def update_state(state, fetch=None):
                 changes += 1
             area.name, area.kind = reading.name[:300], reading.kind[:80]
             area.status, area.detail, area.last_seen = reading.status, reading.detail[:500], now
+            if reading.geometry:
+                area.geometry = reading.geometry
             area.save()
 
         if not source.roster:

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Tags just added{% endblock %}
 {% block content %}
+<p class="crumb"><a href="{% url 'tags:dashboard' %}">← Tags</a></p>
 <h1>{{ scans|length }} tag{{ scans|length|pluralize }} added</h1>
 
 <div class="card">

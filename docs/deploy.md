@@ -18,6 +18,7 @@ Everything below is done once. After that, every push to `main` deploys.
 | `ALLOWED_HOSTS` | `shellfish-tags.onrender.com` (comma-separate more hosts) |
 | `CSRF_TRUSTED_ORIGINS` | `https://shellfish-tags.onrender.com` |
 | `ANTHROPIC_API_KEY` | the Claude API key |
+| `MAPBOX_TOKEN` | a Mapbox public token (`pk.`), for the closure maps; the AYO project's works |
 | `R2_ACCOUNT_ID` | `181552461a029154aecb6d8bf339be7c` |
 | `R2_BUCKET` | `shellfishtags` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | an R2 API token's keys. Best: a token limited to the `shellfishtags` bucket (Cloudflare > R2 > Manage API tokens > Object Read & Write, specific bucket). For now the AYO token also works. |

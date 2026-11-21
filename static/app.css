@@ -77,3 +77,19 @@ label.btn { display: inline-flex; align-items: center; margin: 0; }
 .spinner { display: inline-block; width: 1em; height: 1em; border: 2px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.tile-map { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: .5rem; background: #eef3f5; }
+.map-wrap { margin: 1rem 0; }
+#map { width: 100%; height: 480px; border-radius: 8px; border: 1px solid var(--line); }
+@media (max-width: 640px) { #map { height: 360px; } }
+.map-legend { font-size: .9rem; margin-top: .4rem; }
+.map-legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin: 0 .2rem 0 .6rem; }
+.map-legend .sw.closed { background: #c0392b; opacity: .8; }
+.map-legend .sw.open { background: #2a8fb0; opacity: .5; }
+
+.top nav a { padding: .35rem .7rem; border-radius: 6px; }
+.top nav a.active { background: rgba(255,255,255,.18); font-weight: 600; }
+.top .who { color: #fff; text-decoration: none; border-bottom: 1px dotted rgba(255,255,255,.6); }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.page-head h1 { margin: 0; }
+.crumb { margin: 0 0 .5rem; font-size: .9rem; }
+.tile .t { display: block; }

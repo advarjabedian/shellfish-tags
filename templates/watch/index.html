@@ -4,12 +4,21 @@
 <h1>Shellfish harvest closures and recalls</h1>
 <p>Harvest-area status from each state's shellfish agency, checked every few hours, with an email when an area closes or reopens and when a recall is issued. Free.</p>
 
+{% if user.is_authenticated %}
+<form method="post" action="{% url 'watch:refresh' %}" class="actions" style="margin:0 0 1rem">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button class="btn secondary small" type="submit">Check every state now</button>
+</form>
+{% endif %}
+
 <div class="tiles">
   {% for s in states %}
   <a class="tile" href="{% url 'watch:state' s.source.state %}">
+    <img class="tile-map" src="{% url 'watch:state_map' s.source.state %}?v={{ s.run.id }}" alt="Map of {{ s.source.name }}'s areas, closed ones in red" loading="lazy" onerror="this.remove()">
     <span class="n">{{ s.closed }}</span>
     <span class="t">closed in {{ s.source.name }}{% if s.changes_week %} · {{ s.changes_week }} change{{ s.changes_week|pluralize }} this week{% endif %}</span>
     <span class="t">{% if s.run %}checked {{ s.run.finished_at|timesince }} ago{% else %}not checked yet{% endif %}</span>
+    <span class="t" style="color:var(--brand)">See the map →</span>
   </a>
   {% endfor %}
 </div>

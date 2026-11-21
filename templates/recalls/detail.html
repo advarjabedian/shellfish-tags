@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ recall.title }}{% endblock %}
 {% block content %}
+<p class="crumb"><a href="{% url 'tags:dashboard' %}">← Tags</a></p>
 <h1>{{ recall.title }}</h1>
 
 <div class="card">

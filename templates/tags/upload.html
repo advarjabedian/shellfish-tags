@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Add tags{% endblock %}
 {% block content %}
+<p class="crumb"><a href="{% url 'tags:dashboard' %}">← Tags</a></p>
 <div class="card narrow" style="max-width:560px">
   <h1>Add tags</h1>
   {% if allowance == 0 %}

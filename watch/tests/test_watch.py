@@ -175,3 +175,72 @@ class PageTests(TestCase):
         self.assertEqual([c.args[0] for c in update.call_args_list], ["FL", "WA", "VA", "ME"])
         self.assertIn("ME: failed", out.getvalue())
         self.assertIn("1 state(s) failed", err.getvalue())
+
+
+SQUARE = {"type": "Polygon", "coordinates": [[[-82.0, 29.0], [-81.9, 29.0], [-81.9, 29.1], [-82.0, 29.1], [-82.0, 29.0]]]}
+SPECK = {"type": "Polygon", "coordinates": [[[-80.0, 27.0], [-80.0001, 27.0], [-80.0001, 27.0001], [-80.0, 27.0]]]}
+
+
+def fl_with_shapes(*statuses):
+    shapes = [SQUARE, SPECK]
+    return lambda: Result([Reading(str(i), f"Area {i}", "Harvest area", s, geometry=shapes[i % 2])
+                           for i, s in enumerate(statuses)])
+
+
+class MapTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        update_state("FL", fl_with_shapes("closed", "open"))
+
+    def test_outlines_are_stored_and_served_as_geojson(self):
+        data = self.client.get(reverse("watch:state_geojson", args=["FL"])).json()
+        self.assertEqual(len(data["features"]), 2)
+        self.assertEqual({f["properties"]["status"] for f in data["features"]}, {"open", "closed"})
+
+    def test_the_thumbnail_draws_the_state_closed_areas_and_dots_for_specks(self):
+        response = self.client.get(reverse("watch:state_map", args=["FL"]))
+        self.assertEqual(response["Content-Type"], "image/svg+xml")
+        svg = response.content.decode()
+        self.assertIn('fill="#dde5e9"', svg)       # the state outline behind
+        self.assertIn('fill="#c0392b"', svg)       # the closed area
+        self.assertIn("<circle", svg)              # the speck drawn as a dot
+
+    def test_a_state_with_no_areas_still_shows_its_outline(self):
+        update_state("ME", me())
+        self.assertEqual(self.client.get(reverse("watch:state_map", args=["ME"])).status_code, 200)
+
+    @override_settings(MAPBOX_TOKEN="pk.test")
+    def test_the_state_page_shows_the_mapbox_map(self):
+        page = self.client.get(reverse("watch:state", args=["FL"]))
+        self.assertContains(page, "mapbox-gl.js")
+        self.assertContains(page, reverse("watch:state_geojson", args=["FL"]))
+
+    @override_settings(MAPBOX_TOKEN="")
+    def test_without_a_token_there_is_no_map(self):
+        self.assertNotContains(self.client.get(reverse("watch:state", args=["FL"])), "mapbox-gl.js")
+
+
+@override_settings(RUN_JOBS_INLINE=True)
+class RefreshTests(TestCase):
+    def test_refresh_is_for_signed_in_users_and_waits_ten_minutes(self):
+        from tags.tests.helpers import make_login
+        url = reverse("watch:refresh")
+        self.assertIn("/login/", self.client.post(url)["Location"])
+        user, _ = make_login()
+        self.client.force_login(user)
+        with mock.patch("watch.updates.update_state") as update, mock.patch("watch.views.emails.send_alerts"):
+            update.side_effect = lambda state: FetchRun.objects.create(state=state, started_at=timezone.now(), ok=True)
+            self.client.post(url)
+            self.assertEqual(update.call_count, 4)
+            response = self.client.post(url, follow=True)
+            self.assertEqual(update.call_count, 4)
+        self.assertContains(response, "try again in a few minutes")
+
+    def test_refresh_never_redirects_off_site(self):
+        from tags.tests.helpers import make_login
+        user, _ = make_login()
+        self.client.force_login(user)
+        FetchRun.objects.create(state="FL", started_at=timezone.now(), ok=True)
+        response = self.client.post(reverse("watch:refresh"), {"next": "https://evil.example/"})
+        self.assertRedirects(response, reverse("watch:index"))

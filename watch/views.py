@@ -2,15 +2,20 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib import messages
-from django.http import Http404, HttpResponse
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from recalls.models import Recall
 
-from . import emails
+from tags import jobs
+
+from . import emails, maps
 from .models import Area, FetchRun, StatusChange, Subscriber
 from .sources import SOURCES, STATE_CHOICES
 
@@ -58,12 +63,18 @@ def index(request):
     })
 
 
-def state_detail(request, state):
-    state = state.upper()
-    if state not in SOURCES:
+def _state(code):
+    code = code.upper()
+    if code not in SOURCES:
         raise Http404("That state is not covered yet.")
+    return code
+
+
+def state_detail(request, state):
+    state = _state(state)
     return render(request, "watch/state.html", {
         **_state_summary(state),
+        "mapbox_token": settings.MAPBOX_TOKEN,
         "closed_areas": Area.objects.filter(state=state, status=Area.CLOSED).order_by("name"),
         "recent": StatusChange.objects.filter(area__state=state).select_related("area")[:50],
     })
@@ -94,3 +105,47 @@ def unsubscribe(request, token):
             "title": "Unsubscribed", "text": f"{sub.email} will get no more closure alerts.",
         })
     return render(request, "watch/unsubscribe.html", {"sub": sub})
+
+
+def state_map_svg(request, state):
+    svg = maps.thumbnail(_state(state))
+    if not svg:
+        raise Http404("No map yet.")
+    response = HttpResponse(svg, content_type="image/svg+xml")
+    response["Cache-Control"] = "public, max-age=900"
+    return response
+
+
+def state_geojson(request, state):
+    response = JsonResponse(maps.feature_collection(_state(state)))
+    response["Cache-Control"] = "public, max-age=300"
+    return response
+
+
+REFRESH_GAP = timedelta(minutes=10)
+
+
+def _refresh_all():
+    from .updates import update_state
+
+    for code in SOURCES:
+        update_state(code)
+    emails.send_alerts()
+
+
+@login_required
+@require_POST
+def refresh(request):
+    """Check every state now. Signed-in users only, and not more than once every ten minutes."""
+    latest = FetchRun.objects.order_by("-started_at").first()
+    if latest and timezone.now() - latest.started_at < REFRESH_GAP:
+        minutes = max(1, int((timezone.now() - latest.started_at).total_seconds() // 60))
+        messages.info(request, f"Checked {minutes} minute{'s' if minutes != 1 else ''} ago; "
+                               "try again in a few minutes.")
+    else:
+        jobs.run(_refresh_all)
+        messages.success(request, "Checking every state now. It takes about a minute; reload to see the result.")
+    nxt = request.POST.get("next", "")
+    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        return redirect(nxt)
+    return redirect("watch:index")

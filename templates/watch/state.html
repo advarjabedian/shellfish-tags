@@ -7,6 +7,48 @@
   {% if run %}Checked {{ run.finished_at|date:"M j, g:i a" }}{% if run.source_updated_at %}; the agency last updated its data {{ run.source_updated_at|date:"M j, g:i a" }}{% endif %}.{% else %}Not checked yet.{% endif %}</p>
 <p class="muted">This is the agency's published status as of the time shown and can change at any hour. Confirm with the agency before harvesting, buying or selling.</p>
 
+{% if mapbox_token and areas %}
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css" rel="stylesheet">
+<div class="map-wrap">
+  <div id="map" role="region" aria-label="Map of {{ source.name }}'s harvest areas"></div>
+  <div class="map-legend"><span class="sw closed"></span> Closed <span class="sw open"></span> Open <span class="muted">· tap an area for details</span></div>
+</div>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
+<script>
+(function () {
+  mapboxgl.accessToken = "{{ mapbox_token|escapejs }}";
+  var map = new mapboxgl.Map({ container: "map", style: "mapbox://styles/mapbox/light-v11", center: [-95, 38], zoom: 3 });
+  map.addControl(new mapboxgl.NavigationControl({ showCompass: false }));
+  map.on("load", function () {
+    fetch("{% url 'watch:state_geojson' source.state %}").then(function (r) { return r.json(); }).then(function (data) {
+      map.addSource("areas", { type: "geojson", data: data });
+      map.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: {
+        "fill-color": ["match", ["get", "status"], "closed", "#c0392b", "#2a8fb0"],
+        "fill-opacity": ["match", ["get", "status"], "closed", 0.6, 0.3] } });
+      map.addLayer({ id: "areas-line", type: "line", source: "areas", paint: {
+        "line-color": ["match", ["get", "status"], "closed", "#8e2a20", "#1f6f88"], "line-width": 0.8 } });
+      var bounds = new mapboxgl.LngLatBounds();
+      data.features.forEach(function (f) {
+        var g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+        polys.forEach(function (p) { p[0].forEach(function (pt) { bounds.extend(pt); }); });
+      });
+      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 30, duration: 0 });
+      function text(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+      map.on("click", "areas-fill", function (e) {
+        var p = e.features[0].properties;
+        new mapboxgl.Popup().setLngLat(e.lngLat).setHTML(
+          "<strong>" + text(p.name) + "</strong><br>" + text(p.kind) + "<br>" +
+          "<span style='color:" + (p.status === "closed" ? "#c0392b" : "#1f6f88") + "'>" + (p.status === "closed" ? "Closed" : "Open") +
+          "</span> since " + text(p.since) + (p.detail ? "<br>" + text(p.detail) : "")).addTo(map);
+      });
+      map.on("mouseenter", "areas-fill", function () { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", "areas-fill", function () { map.getCanvas().style.cursor = ""; });
+    });
+  });
+})();
+</script>
+{% endif %}
+
 <h2>Closed now</h2>
 {% if closed_areas %}
 <div class="table-wrap"><table>

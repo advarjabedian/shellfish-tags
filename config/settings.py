@@ -176,6 +176,9 @@ RUN_JOBS_INLINE = env_bool("RUN_JOBS_INLINE", False)
 # A tag is kept this many days after its container is emptied (NSSP Model Ordinance, Chapter X .05).
 TAG_RETENTION_DAYS = 90
 
+# Mapbox public token (pk.), for the closure maps. Without it the state pages show no map.
+MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
+
 # --- Billing (Stripe) -----------------------------------------------------------------------
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")

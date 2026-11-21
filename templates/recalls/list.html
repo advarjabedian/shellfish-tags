@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Recalls{% endblock %}
 {% block content %}
+<p class="crumb"><a href="{% url 'tags:dashboard' %}">← Tags</a></p>
 <h1>Recalls and advisories</h1>
 <p class="muted">Each notice is checked against every tag you have recorded. Always read the agency's notice itself; it is the final word.</p>
 

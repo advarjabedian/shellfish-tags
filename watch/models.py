@@ -16,6 +16,7 @@ class Area(models.Model):
     status = models.CharField(max_length=10, choices=STATUSES)
     detail = models.CharField(max_length=500, blank=True)
     status_since = models.DateTimeField(help_text="When this status was first seen.")
+    geometry = models.JSONField(null=True, blank=True, help_text="Outline as GeoJSON (WGS84, simplified).")
     first_seen = models.DateTimeField(auto_now_add=True)
     last_seen = models.DateTimeField()
 
