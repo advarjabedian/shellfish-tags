@@ -31,7 +31,7 @@ class FrontPageTests(TestCase):
         self.assertContains(response, "SAMPLE Oysters")
         self.assertContains(response, "hard to read")          # the fake reading doubts the harvest area
         self.assertContains(response, "data:image/jpeg;base64,")
-        self.assertContains(response, "2 free scans left")
+        self.assertContains(response, "2 free scans, no account needed")
         self.assertEqual(TagScan.objects.count(), 0)
         self.assertEqual(DemoScan.objects.get().read_ok, True)
 
@@ -79,7 +79,7 @@ class FrontPageTests(TestCase):
         response = self.client.post(reverse("try"), {"photo": bad})
         self.assertContains(response, "could not be opened as a photo")
         self.assertEqual(DemoScan.objects.count(), 0)
-        self.assertContains(response, "3 free scans left")
+        self.assertContains(response, "3 free scans, no account needed")
 
     def test_a_failed_read_is_explained(self):
         with mock.patch("tags.demo.reader.read", side_effect=ReaderError("The reader is busy. Try again.")):
