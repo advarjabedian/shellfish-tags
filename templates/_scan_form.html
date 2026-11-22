@@ -8,8 +8,11 @@
     <label class="btn big" for="scan-camera">Take a photo</label>
     <label class="btn big secondary" for="scan-choose">Choose a photo</label>
   </div>
-  <p class="muted reading-hint">{{ left }} free scan{{ left|pluralize }}, no account needed. One tag per photo; it is read and then thrown away.</p>
-  <p class="reading" hidden><span class="spinner"></span> Reading your tag. This takes about ten seconds.</p>
+  <div class="reading-hint">
+    <p class="free-line">{{ left }} free scan{{ left|pluralize }}, no account needed</p>
+    <p class="muted small">One tag per photo. It is read, shown to you and not kept.</p>
+  </div>
+  <p class="reading" hidden><span class="spinner"></span> Reading your tag. This takes about 8 seconds.</p>
 </form>
 <script>
 (function () {
