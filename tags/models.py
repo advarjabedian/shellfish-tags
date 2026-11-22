@@ -138,11 +138,16 @@ class TagScan(models.Model):
 
     def doubts(self):
         """Reasons a person should check this reading; empty when it can be confirmed on its own."""
+        # Only fields a recall or traceback is matched on hold a tag up (see tag_fields.TRACE_KEYS).
         reasons = []
-        if self.uncertain_fields:
-            reasons.append("parts of the tag were hard to read")
-        if self.missing_fields:
-            reasons.append("required fields are missing")
+        unsure = [k for k in tag_fields.TRACE_KEYS if k in (self.uncertain_fields or [])]
+        if unsure:
+            labels = ", ".join(tag_fields.BY_KEY[k].label.lower() for k in unsure)
+            reasons.append(f"the {labels} {'was' if len(unsure) == 1 else 'were'} hard to read")
+        missing = [k for k in tag_fields.missing_keys(self.tag_type, self.field_values()) if k in tag_fields.TRACE_KEYS]
+        if missing:
+            labels = ", ".join(tag_fields.BY_KEY[k].label.lower() for k in missing)
+            reasons.append(f"no {labels} was found on the tag")
         if self.tag_type == tag_fields.UNKNOWN:
             reasons.append("the kind of tag is unclear")
         if self.harvest_date and self.received_on and self.harvest_date > self.received_on:

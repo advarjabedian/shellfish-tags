@@ -61,8 +61,21 @@ class AutoConfirmTests(TestCase):
                 self.assertEqual(scan.status, TagScan.READ)
                 self.assertTrue(scan.doubts())
 
+    def test_doubt_about_fields_a_recall_does_not_use_does_not_hold_a_tag(self):
+        self.upload(reading(uncertain_fields=["lot_number", "other_text", "dealer_address"], dealer_address=""))
+        scan = TagScan.objects.get()
+        self.assertEqual((scan.status, scan.auto_confirmed), (TagScan.CONFIRMED, True))
+        self.assertIn("Dealer address", scan.missing_fields)
+        self.assertContains(self.client.get(reverse("tags:log")), "incomplete")
+
+    def test_the_reason_names_the_fields(self):
+        self.upload(reading(uncertain_fields=["harvest_area", "lot_number"], harvest_state=""))
+        reasons = TagScan.objects.get().doubts()
+        self.assertIn("the harvest area was hard to read", reasons)
+        self.assertIn("no harvest state was found on the tag", reasons)
+
     def test_the_batch_page_counts_both_kinds_and_checks_only_the_doubtful(self):
-        response = self.upload(reading(), reading(uncertain_fields=["lot_number"]))
+        response = self.upload(reading(), reading(uncertain_fields=["harvest_date"]))
         self.assertContains(response, "1 read with no doubts")
         self.assertContains(response, "1 need checking")
         doubtful = TagScan.objects.get(status=TagScan.READ)

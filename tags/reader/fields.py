@@ -121,6 +121,14 @@ FIELD_KEYS = tuple(f.key for f in FIELDS)
 BY_KEY = {f.key: f for f in FIELDS}
 DATE_KEYS = tuple(f.key for f in FIELDS if f.kind == DATE)
 
+# The fields a recall or a traceback is matched on: what was harvested, when, where, by whom and
+# through which certified shipper. Doubt about one of these sends a tag to a person; doubt about
+# the rest (lot, address, quantity, other writing) is shown but does not hold the tag up.
+TRACE_KEYS = (
+    "species", "harvest_date", "final_harvest_date", "harvest_state", "harvest_area",
+    "harvester_id", "dealer_cert", "original_shipper_cert",
+)
+
 
 def required_keys(tag_type):
     """Keys the rule requires on this kind of tag. An unknown tag is held to the common core."""

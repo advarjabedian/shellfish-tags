@@ -16,7 +16,7 @@
     {% if first_to_check %}<a class="btn" href="{% url 'tags:scan' first_to_check.pk %}">Check {{ counts.read }} tag{{ counts.read|pluralize }}</a>{% endif %}
     <a class="btn secondary" href="{% url 'tags:log' %}?batch={{ batch }}&amp;format=csv">Download as a spreadsheet</a>
   </div>
-  {% if counts.read %}<p class="muted">Only tags where something was hard to read, missing or odd are shown for checking; the doubtful fields are highlighted.</p>{% endif %}
+  {% if counts.read %}<p class="muted">Only tags where something a recall is matched on (shellfish, harvest date, area, state, certificate) was hard to read, missing or odd are shown for checking; the doubtful fields are highlighted.</p>{% endif %}
   {% if counts.auto %}<p class="muted">Tags read with no doubts can still be opened and corrected from here or the receiving log.</p>{% endif %}
 </div>
 
