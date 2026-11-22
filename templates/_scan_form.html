@@ -12,7 +12,10 @@
     <p class="free-line">{{ left }} free scan{{ left|pluralize }}, no account needed</p>
     <p class="muted small">One tag per photo. It is read, shown to you and not kept.</p>
   </div>
-  <p class="reading" hidden><span class="spinner"></span> Reading your tag. This takes about 8 seconds.</p>
+  <div class="reading" hidden role="status" aria-live="polite">
+    <div class="reading-box"><span class="spinner big"></span><p><strong>Reading your tag…</strong></p>
+      <p class="muted small">Sending the photo and reading it usually takes 10 to 20 seconds. Keep this page open.</p></div>
+  </div>
 </form>
 <script>
 (function () {
@@ -21,8 +24,17 @@
     form.querySelector(".reading").hidden = false;
     form.querySelector(".hero-actions").hidden = true;
     form.querySelector(".reading-hint").hidden = true;
-    form.submit();
+    // Let the phone draw the overlay before the page starts sending; otherwise it can stay blank.
+    requestAnimationFrame(function () { setTimeout(function () { form.submit(); }, 50); });
   }
+  // Coming back with the Back button can restore the page with the cover still up.
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    form.querySelector(".reading").hidden = true;
+    form.querySelector(".hero-actions").hidden = false;
+    form.querySelector(".reading-hint").hidden = false;
+    form.reset();
+  });
   ["scan-camera", "scan-choose"].forEach(function (id) {
     var input = document.getElementById(id);
     input.addEventListener("change", function () { if (input.files.length) send(); });

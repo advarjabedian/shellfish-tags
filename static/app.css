@@ -131,7 +131,12 @@ details.card summary { cursor: pointer; }
 .hero-actions { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: center; margin-bottom: .9rem; }
 .hero-actions .btn { flex: 1 1 100%; }
 .free-line { font-size: 1.15rem; font-weight: 700; color: var(--ink); margin: .25rem 0 .2rem; }
-.scan-form .reading { font-weight: 600; }
+/* While a free scan is read: a full-screen cover, so it shows wherever the page is scrolled. */
+.scan-form .reading { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(22,36,46,.55); }
+.reading-box { max-width: 340px; padding: 1.5rem 1.25rem; text-align: center; background: var(--paper); border-radius: 12px; box-shadow: 0 8px 24px rgba(22,36,46,.25); }
+.reading-box p { margin: .6rem 0 0; }
+.reading-box strong { font-size: 1.15rem; }
+.spinner.big { width: 2.5rem; height: 2.5rem; border-width: 4px; }
 .bottom-cta { margin-top: .5rem; }
 
 .tiers { display: flex; gap: .75rem; justify-content: center; margin: 1rem 0 .75rem; }
