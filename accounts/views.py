@@ -69,6 +69,10 @@ def business_setup(request):
 @company_required(allow_unpaid=True)
 def company_settings(request):
     if request.method == "POST":
-        request.company.auto_confirm = request.POST.get("auto_confirm") == "1"
-        request.company.save(update_fields=["auto_confirm"])
+        company = request.company
+        company.auto_confirm = request.POST.get("auto_confirm") == "1"
+        name = request.POST.get("name", "").strip()[:200]
+        if name:
+            company.name = name
+        company.save(update_fields=["auto_confirm", "name"])
     return redirect("billing")

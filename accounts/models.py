@@ -21,7 +21,8 @@ class Company(models.Model):
     # Billing. Stripe is the source of truth; the webhook keeps these in step. Staff may set a
     # plan by hand (with no subscription ID) for a pilot.
     plan = models.CharField(max_length=20, default="free",
-                            choices=[("free", "Free"), ("restaurant", "Restaurant"), ("dealer", "Dealer")])
+                            choices=[("free", "Free"), ("starter", "Starter"), ("dealer", "Dealer"),
+                                     ("restaurant", "Restaurant (no longer sold)")])
     stripe_customer_id = models.CharField(max_length=80, blank=True)
     stripe_subscription_id = models.CharField(max_length=80, blank=True)
     subscription_status = models.CharField(max_length=30, blank=True)

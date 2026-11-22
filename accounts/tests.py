@@ -65,7 +65,7 @@ class AllowanceTests(TestCase):
         self.assertContains(self.client.get(reverse("tags:upload")), "No more tags can be read this month")
 
     def test_a_paid_plan_keeps_reading_past_its_tags_up_to_twice_them(self):
-        small = plans.Plan(plans.STARTER, "Starter", 2, "$49 a month", "STRIPE_PRICE_STARTER")
+        small = plans.Plan(plans.STARTER, "Starter", 2, "$49 / month", "STRIPE_PRICE_STARTER")
         self.company.plan = plans.STARTER
         self.company.save()
         with mock.patch.dict(plans.PLANS, {plans.STARTER: small}):
@@ -139,13 +139,13 @@ class StripeTests(TestCase):
         self.company.plan = plans.DEALER
         self.company.save()
         page = self.client.get(reverse("billing"))
-        self.assertContains(page, "0 of 1500 tags read this month")
+        self.assertContains(page, "0 of 1500 scans used this month")
 
     @override_settings(STRIPE_PRICE_RESTAURANT="")
     def test_a_plan_without_a_stripe_price_is_not_offered(self):
         page = self.client.get(reverse("billing"))
-        self.assertContains(page, "$99 a month")
-        self.assertNotContains(page, "$29 a month")
+        self.assertContains(page, "$99 / month")
+        self.assertNotContains(page, "$29 / month")
 
     @override_settings(STRIPE_SECRET_KEY="")
     def test_without_stripe_the_page_says_so(self):
@@ -178,9 +178,9 @@ class StripeTests(TestCase):
     def test_two_plans_are_on_sale(self):
         page = self.client.get(reverse("billing"))
         self.assertContains(page, "Starter")
-        self.assertContains(page, "$49 a month")
-        self.assertContains(page, "$99 a month")
-        self.assertNotContains(page, "$29 a month")
+        self.assertContains(page, "$49 / month")
+        self.assertContains(page, "$99 / month")
+        self.assertNotContains(page, "$29 / month")
         response = self.client.post(reverse("billing_checkout"), {"plan": "restaurant"}, follow=True)
         self.assertContains(response, "cannot be bought online")
 
@@ -323,7 +323,7 @@ class EarlyAccessTests(TestCase):
     def test_billing_page_offers_no_plans(self):
         page = self.client.get(reverse("billing"))
         self.assertContains(page, "Early access")
-        self.assertNotContains(page, "$99 a month")
+        self.assertNotContains(page, "$99 / month")
         self.assertNotContains(page, reverse("billing_checkout"))
         self.assertContains(page, "Checking tags")
 

@@ -270,27 +270,28 @@ class LogTests(AppTestCase):
 
 
 class SignupTests(TestCase):
-    def test_signing_up_creates_the_business_and_signs_in(self):
+    def test_signing_up_needs_only_an_email_and_a_password(self):
+        form = self.client.get(reverse("signup")).context["form"]
+        self.assertEqual(list(form.fields), ["email", "password"])
         response = self.client.post(reverse("signup"), {
-            "company_name": "Dockside Shellfish", "kind": "dealer", "state": "MA",
             "email": "Owner@Dockside.example", "password": "a long enough pass 42",
         })
         self.assertRedirects(response, reverse("tags:dashboard"))
         page = self.client.get(reverse("tags:dashboard"))
-        self.assertContains(page, "Dockside Shellfish")
+        self.assertContains(page, "owner@dockside.example")      # named after the email until renamed
         self.assertContains(page, "Start with one tag")
+        self.client.post(reverse("company_settings"), {"name": "Dockside Shellfish", "auto_confirm": "1"})
+        self.assertContains(self.client.get(reverse("tags:dashboard")), "Dockside Shellfish")
 
     def test_an_email_can_only_sign_up_once(self):
         make_login("owner@dockside.example")
         response = self.client.post(reverse("signup"), {
-            "company_name": "Again", "kind": "dealer", "state": "MA",
             "email": "OWNER@dockside.example", "password": "a long enough pass 42",
         })
         self.assertContains(response, "already an account")
 
     def test_a_weak_password_is_refused(self):
         response = self.client.post(reverse("signup"), {
-            "company_name": "Dockside", "kind": "dealer", "state": "MA",
             "email": "owner@dockside.example", "password": "12345",
         })
         self.assertEqual(response.status_code, 200)

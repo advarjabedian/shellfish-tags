@@ -21,7 +21,7 @@
 </div>
 {% else %}
 <div class="card">
-  <p><strong>{{ plan.name }}</strong> plan: {{ used }} of {{ plan.monthly_tags }} tags read this month.</p>
+  <p><strong>{{ plan.name }}</strong> plan: {{ used }} of {{ plan.monthly_tags }} scans used this month.</p>
   {% if company.subscription_status and company.subscription_status != "active" %}<p class="muted">Subscription status: {{ company.subscription_status }}.</p>{% endif %}
   {% if company.current_period_end %}<p class="muted">Renews {{ company.current_period_end|date:"m/d/Y" }}.</p>{% endif %}
   {% if enabled and company.stripe_customer_id %}
@@ -33,8 +33,9 @@
 <div class="tiles">
   {% for p in plans %}
   <div class="tile">
-    <span class="n">{{ p.name }}</span>
-    <span class="t">{{ p.price_label }} · {{ p.monthly_tags }} tags a month</span>
+    <span class="t">{{ p.name }}</span>
+    <span class="n">{{ p.price_label }}</span>
+    <span class="t">{{ p.monthly_tags }} scans / month</span>
     {% if p.key != "free" and p.key != plan.key and enabled and p.stripe_price %}
     <form method="post" action="{% url 'billing_checkout' %}" style="margin-top:.6rem">{% csrf_token %}
       <input type="hidden" name="plan" value="{{ p.key }}"><button class="btn small">{% if needs_card and trial_days %}Start {{ trial_days }} days free{% elif subscribed %}Move to {{ p.name }}{% else %}Choose{% endif %}</button></form>
@@ -43,13 +44,15 @@
   {% endfor %}
 </div>
 {% if not enabled %}<p class="muted">Online payment is not set up yet. To change plans, contact us.</p>{% endif %}
-<p class="muted">Both plans do everything. A busy month never stops your tags being read: past your plan's tags they are still read, and you are asked to move up.{% if subscribed %} Moving plans changes your next bill by the difference for the rest of the month.{% endif %}</p>
+<p class="muted">Both plans do everything. A busy month never stops your scans; you'll be asked to move up.</p>
 {% if not trial_days %}<p class="muted">The first month of a paid plan is refunded in full if you ask.</p>{% endif %}
 {% endif %}
 
 <div class="card">
-  <h2 style="margin-top:0">Checking tags</h2>
+  <h2 style="margin-top:0">Settings</h2>
   <form method="post" action="{% url 'company_settings' %}">{% csrf_token %}
+    <div class="field"><label for="id_name">Business name</label>
+      <input type="text" name="name" id="id_name" maxlength="200" value="{{ company.name }}"></div>
     <label style="font-weight:400"><input type="checkbox" name="auto_confirm" value="1"{% if company.auto_confirm %} checked{% endif %}>
       Confirm tags the reader read with no doubts, so only doubtful tags are shown for checking</label>
     <p class="muted">Turn this off to check every tag yourself.</p>

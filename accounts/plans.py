@@ -30,10 +30,10 @@ STARTER = "starter"
 
 PLANS = {
     FREE: Plan(FREE, "Free", 25, "Free"),
-    STARTER: Plan(STARTER, "Starter", 300, "$49 a month", "STRIPE_PRICE_STARTER"),
-    DEALER: Plan(DEALER, "Dealer", 1500, "$99 a month", "STRIPE_PRICE_DEALER"),
+    STARTER: Plan(STARTER, "Starter", 300, "$49 / month", "STRIPE_PRICE_STARTER"),
+    DEALER: Plan(DEALER, "Dealer", 1500, "$99 / month", "STRIPE_PRICE_DEALER"),
     # Not offered any more; kept so a business already on it keeps working.
-    RESTAURANT: Plan(RESTAURANT, "Restaurant", 300, "$29 a month", "STRIPE_PRICE_RESTAURANT"),
+    RESTAURANT: Plan(RESTAURANT, "Restaurant", 300, "$29 / month", "STRIPE_PRICE_RESTAURANT"),
 }
 PAID = (STARTER, DEALER, RESTAURANT)
 OFFERED = (STARTER, DEALER)          # the plans the billing page sells, smallest first
