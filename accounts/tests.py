@@ -325,7 +325,7 @@ class EarlyAccessTests(TestCase):
         self.assertContains(page, "Early access")
         self.assertNotContains(page, "$99 / month")
         self.assertNotContains(page, reverse("billing_checkout"))
-        self.assertContains(page, "Checking tags")
+        self.assertContains(page, "Business name")
 
     def test_checkout_is_refused(self):
         with mock.patch("accounts.billing.client") as fake:
