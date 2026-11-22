@@ -8,8 +8,8 @@
   {% include "_tabs.html" with active="closures" %}
 </section>
 {% endif %}
-<h1>Shellfish harvest closures and recalls</h1>
-<p>Harvest-area status from each state's shellfish agency, checked every few hours, with an email when an area closes or reopens and when a recall is issued. Free.</p>
+<h1>Shellfish harvest closures</h1>
+<p>Harvest-area status from each state's shellfish agency, checked every few hours, with an email when an area closes or reopens. Free.</p>
 
 {% if user.is_authenticated %}
 <form method="post" action="{% url 'watch:refresh' %}" class="actions" style="margin:0 0 1rem">{% csrf_token %}

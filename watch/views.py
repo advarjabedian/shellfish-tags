@@ -87,8 +87,8 @@ def confirm(request, token):
         sub.save(update_fields=["confirmed_at", "last_alert_at"])
     return render(request, "watch/message.html", {
         "title": "You're subscribed",
-        "text": "You'll get an email when a harvest area in your states closes or reopens, when a recall is "
-                "issued, and a summary each week.",
+        "text": "You'll get an email when a harvest area in your states closes or reopens, and a summary "
+                "each week.",
     })
 
 
