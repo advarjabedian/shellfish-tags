@@ -140,11 +140,13 @@ class TagScan(models.Model):
         """Reasons a person should check this reading; empty when it can be confirmed on its own."""
         # Only fields a recall or traceback is matched on hold a tag up (see tag_fields.TRACE_KEYS).
         reasons = []
-        unsure = [k for k in tag_fields.TRACE_KEYS if k in (self.uncertain_fields or [])]
+        unsure = [k for k in tag_fields.UNSURE_HOLDS_KEYS if k in (self.uncertain_fields or [])]
         if unsure:
             labels = ", ".join(tag_fields.BY_KEY[k].label.lower() for k in unsure)
             reasons.append(f"the {labels} {'was' if len(unsure) == 1 else 'were'} hard to read")
         missing = [k for k in tag_fields.missing_keys(self.tag_type, self.field_values()) if k in tag_fields.TRACE_KEYS]
+        if "harvest_state" in missing and tag_fields.FEDERAL_AREA.match(self.harvest_area or ""):
+            missing.remove("harvest_state")
         if missing:
             labels = ", ".join(tag_fields.BY_KEY[k].label.lower() for k in missing)
             reasons.append(f"no {labels} was found on the tag")

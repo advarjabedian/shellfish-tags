@@ -38,8 +38,10 @@ the field's name to uncertain_fields. When a character could be one of two (1 or
 5 or S), that field is uncertain.
 - When a field is not on the tag, or its box was left empty, return an empty string for it. \
 Never carry a value from one field into another to fill a gap.
-- Dates: return YYYY-MM-DD. US tags write the month first. If the year is missing or the date \
-is ambiguous, return what is written in other_text, leave the date empty and mark it uncertain.
+- Dates: return YYYY-MM-DD. US tags write the month first. When a date is written without a \
+year but another date on the same tag gives it (a wet-storage period "08/OCT-10/OCT" on a tag \
+harvested 10/08/2026), use that year. If the year cannot be found anywhere on the tag, or the \
+date is ambiguous, return what is written in other_text, leave the date empty and mark it uncertain.
 - tag_type is "harvester" for a harvester's tag, "dealer" for a certified dealer's tag, and \
 "unknown" when the photo does not show which.
 - If the photo is not a shellfish tag at all, return tag_type "unknown" with every field empty \
@@ -57,20 +59,29 @@ in a ship-to address belongs to the buyer and goes in neither field.
 "Final Harvest Date", or "Primary Harvest" and "Harvest Date"), the earlier is harvest_date and \
 the later is final_harvest_date. When a tag prints a final harvest date, copy it even if it \
 equals the original. When shellfish were wet-stored and the tag gives the end of wet storage \
-("wet stored to", "To:") but no date labelled final, that end date is final_harvest_date. Some \
+("wet stored to", "To:", or the second date of a range after a wet-storage number such as \
+"WSPE4213SS 08/OCT-10/OCT") but no date labelled final, that end date is final_harvest_date. Some \
 tags print a harvest date as a day of the year ("Orig Harvest Day 271", "26-225"): convert it to \
 a calendar date, taking the year from the other dates on the tag, and note the printed form in \
 other_text.
 - Harvest areas. Washington growing-area codes are letters followed by digits (TI133, OB203, \
 SB071, EI701, HD315; sometimes a single letter, I7). In these codes the letters I and O are \
-often printed so they look like the digits 1 and 0: "TI133" is not "11133". The wet-storage \
-code (WS10.213870) is not the harvest area; it belongs in wet_storage.
+often printed so they look like the digits 1 and 0: "TI133" is not "11133". These codes always \
+start with a letter, usually the initials of the area name written before them (Eld Inlet - \
+EI701, Oakland Bay - OB203, Stony Point - SP143), so after "Eld Inlet" read "E1701" as "EI701" \
+and after "Oakland Bay" read "08203" as "OB203". The wet-storage code (WS10.213870) is not the \
+harvest area; it belongs in wet_storage.
+- Prince Edward Island areas are "PE", a digit and a letter (PE 3I, PE 5T, PE 2K): the last \
+character is a letter, so "PE 31" is "PE 3I".
+- Harvest state. A line such as "Harvested In: Washington State" gives harvest_state (WA). \
+Federal-waters areas ("FED 526") have no state: leave harvest_state empty for them rather than \
+using the dealer's state.
 - Lot numbers. Only a value labelled lot or batch. Do not use a purchase-order, receiving \
 ("Rec#"), lease, item or barcode number, or an unlabelled code, as the lot.
 """
 
 # Bump when SYSTEM_PROMPT changes, so accuracy results can say which version they measured.
-PROMPT_VERSION = "2026-11-22.2"
+PROMPT_VERSION = "2026-11-22.3"
 
 USER_PROMPT = "Read this shellfish tag."
 

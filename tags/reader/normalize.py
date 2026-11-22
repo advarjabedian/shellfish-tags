@@ -9,6 +9,7 @@ import re
 import unicodedata
 from datetime import date, datetime
 
+from . import checks
 from .fields import BY_KEY, CERT, DATE, FIELD_KEYS, FIELDS, QUANTITY, STATE, TAG_TYPES, UNKNOWN
 
 _DATE_FORMATS = ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%m-%d-%Y", "%m-%d-%y", "%m.%d.%Y", "%m.%d.%y")
@@ -81,6 +82,7 @@ def clean_reading(raw):
             values[f.key] = clean_state(value)[: f.max_length]
         else:
             values[f.key] = clean_text(value, f.max_length)
+    leftovers += checks.apply(values, uncertain)
     if leftovers:
         joined = "; ".join(filter(None, [values["other_text"], *leftovers]))
         values["other_text"] = joined[: BY_KEY["other_text"].max_length]

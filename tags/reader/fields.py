@@ -7,6 +7,7 @@ Required fields follow the NSSP Model Ordinance (2023 revision), Chapter VIII (h
 and Chapter X .05 (dealer tag).
 """
 
+import re
 from dataclasses import dataclass
 
 TEXT, DATE, STATE, CERT, QUANTITY = "text", "date", "state", "cert", "quantity"
@@ -128,6 +129,12 @@ TRACE_KEYS = (
     "species", "harvest_date", "final_harvest_date", "harvest_state", "harvest_area",
     "harvester_id", "dealer_cert", "original_shipper_cert",
 )
+# A shellfish name that was hard to read (usually a product name cut off at the label's edge)
+# does not hold a tag up: the person receiving the box can see what is in it.
+UNSURE_HOLDS_KEYS = tuple(k for k in TRACE_KEYS if k != "species")
+
+# Federal-waters areas ("FED 526", a statistical area offshore) have no harvest state.
+FEDERAL_AREA = re.compile(r"^\s*(FED|federal waters)\b", re.I)
 
 
 def required_keys(tag_type):
