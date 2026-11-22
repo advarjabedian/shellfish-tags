@@ -1,0 +1,4 @@
+<nav class="tabs" aria-label="Scan or closures">
+  <a href="{% url 'home' %}"{% if active == "scan" %} class="on" aria-current="page"{% endif %}>Scan a tag</a>
+  <a href="{% url 'watch:index' %}"{% if active == "closures" %} class="on" aria-current="page"{% endif %}>See closures</a>
+</nav>

@@ -1,69 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Scan a shellfish tag{% endblock %}
 {% block content %}
-<p class="crumb"><a href="{% url 'home' %}">← Home</a></p>
-<h1>Scan a shellfish tag</h1>
+<section class="hero">
+  {% include "_tabs.html" with active="scan" %}
 
-{% if result %}
-<div class="try-result">
-  <div class="photo"><img src="{{ result.photo }}" alt="The tag photo you scanned"></div>
-  <div>
-    {% if result.doubts %}
-    <ul class="messages"><li class="warning">A person would check this one: {{ result.doubts|join:"; " }}.</li></ul>
-    {% else %}
-    <ul class="messages"><li>Read with no doubts. In the app this tag would be filed with nothing to check.</li></ul>
-    {% endif %}
-    <div class="table-wrap"><table>
-      <tr><th colspan="2">{{ result.tag_type }}</th></tr>
-      {% for row in result.rows %}
-      <tr><td class="muted">{{ row.label }}</td>
-        <td>{% if row.missing %}<span class="flag missing">not on the tag</span>{% else %}{{ row.value }}{% if row.uncertain %} <span class="flag uncertain">hard to read</span>{% endif %}{% endif %}</td></tr>
-      {% endfor %}
-      {% if result.other_text %}<tr><td class="muted">Other writing</td><td>{{ result.other_text }}</td></tr>{% endif %}
-    </table></div>
-    <p class="muted small">This photo was not saved. In the app every tag is kept with its photo, in a receiving log you can search and export.</p>
+  {% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
+
+  {% if result %}
+  <div class="try-result">
+    <div class="photo"><img src="{{ result.photo }}" alt="The tag photo you scanned"></div>
+    <div>
+      {% if result.doubts %}
+      <ul class="messages"><li class="warning">A person would check this one: {{ result.doubts|join:"; " }}.</li></ul>
+      {% else %}
+      <ul class="messages"><li>✓ Read with no doubts. In your account it would be saved with nothing to check.</li></ul>
+      {% endif %}
+      <div class="table-wrap"><table>
+        <tr><th colspan="2">{{ result.tag_type }}</th></tr>
+        {% for row in result.rows %}
+        <tr><td class="muted">{{ row.label }}</td>
+          <td>{% if row.missing %}<span class="flag missing">not on the tag</span>{% else %}{{ row.value }}{% if row.uncertain %} <span class="flag uncertain">hard to read</span>{% endif %}{% endif %}</td></tr>
+        {% endfor %}
+        {% if result.other_text %}<tr><td class="muted">Other writing</td><td>{{ result.other_text }}</td></tr>{% endif %}
+      </table></div>
+      <p class="muted small">This photo was not saved. With an account every tag is kept with its photo, in a receiving log you can search and export.</p>
+    </div>
   </div>
-</div>
-{% endif %}
+  <div class="hero-actions"><a class="btn big" href="{% url 'signup' %}">Create an account</a></div>
+  {% if left %}<p class="muted">Or try another tag:</p>{% endif %}
+  {% endif %}
 
-{% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
-
-{% if busy %}
-<div class="card"><p>{{ busy }} <a href="{% url 'signup' %}">Create an account</a> to scan as many tags as you receive.</p></div>
-{% elif left %}
-<form class="card try-form" method="post" enctype="multipart/form-data" id="try-form">{% csrf_token %}
-  <p>{% if result %}Try another: {% endif %}{{ left }} free scan{{ left|pluralize }} left, one photo at a time. The photo is read and then thrown away.</p>
-  <input type="file" name="photo" id="try-photo" accept="image/*" capture="environment" hidden>
-  <input type="file" name="photo" id="try-choose" accept="image/*" hidden>
-  <div class="actions">
-    <label class="btn big" for="try-photo">Take a photo</label>
-    <label class="btn big secondary" for="try-choose">Choose a photo</label>
-  </div>
-  <p class="reading" hidden><span class="spinner"></span> Reading your tag. This takes about ten seconds.</p>
-</form>
-{% else %}
-<div class="card">
-  <p><strong>You have used the free scans.</strong> Create an account to scan every tag you receive{% if charging %}; the first {{ trial_days }} days are free{% endif %}.</p>
-  <div class="actions"><a class="btn big" href="{% url 'signup' %}">Create an account</a><a class="btn big secondary" href="{% url 'login' %}">Sign in</a></div>
-</div>
-{% endif %}
-
-{% if result and left %}
-<p><a class="btn secondary" href="{% url 'signup' %}">Keep every tag like this: create an account</a></p>
-{% endif %}
-
-<script>
-(function () {
-  var form = document.getElementById("try-form");
-  if (!form) return;
-  var camera = document.getElementById("try-photo"), choose = document.getElementById("try-choose");
-  function send() {
-    form.querySelector(".reading").hidden = false;
-    form.querySelector(".actions").hidden = true;
-    form.submit();
-  }
-  camera.addEventListener("change", function () { if (camera.files.length) send(); });
-  choose.addEventListener("change", function () { if (choose.files.length) send(); });
-})();
-</script>
+  {% include "_scan_form.html" %}
+</section>
 {% endblock %}

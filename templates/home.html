@@ -6,10 +6,12 @@
   <h1>Scan shellfish tags with AI</h1>
   <p class="lede">Snap a photo. AI reads the tag. Everything is saved to your account.</p>
 
+  {% include "_tabs.html" with active="scan" %}
+
   <div class="showcase">
     <img class="tag-photo" src="{% static 'img/sample-tag.jpg' %}" width="900" height="567"
          alt="A shellfish tag from Southern Cross Sea Farms: littleneck clams, harvested 11/11/2026 in area FL 3012, certificate FL-184-SS">
-    <div class="showcase-arrow" aria-hidden="true">→</div>
+    <div class="showcase-arrow"><span class="speed">8 secs</span><span aria-hidden="true">→</span></div>
     <dl class="read-card">
       <div class="read-ok">✓ Read, no doubts</div>
       <div><dt>Shellfish</dt><dd>Clams, littleneck</dd></div>
@@ -21,24 +23,23 @@
     </dl>
   </div>
 
-  <div class="hero-actions">
-    <a class="btn big" href="{% url 'try' %}">Scan a tag</a>
-    <a class="btn big secondary" href="{% url 'watch:index' %}">See closures</a>
-  </div>
-  <p class="muted">{% if left %}{{ left }} free scan{{ left|pluralize }}, no account needed.{% else %}You have used the free scans. <a href="{% url 'signup' %}">Create an account</a> to keep going.{% endif %}</p>
+  {% include "_scan_form.html" %}
 </section>
 
 <section class="tiers">
-  <a class="tier" href="{% url 'signup' %}">
+  <div class="tier">
     <span class="tier-name">Starter</span>
     <span class="tier-price">$49 <small>/ month</small></span>
     <span class="tier-amount">300 scans / month</span>
-  </a>
-  <a class="tier" href="{% url 'signup' %}">
+  </div>
+  <div class="tier">
     <span class="tier-name">Dealer</span>
     <span class="tier-price">$99 <small>/ month</small></span>
     <span class="tier-amount">1,500 scans / month</span>
-  </a>
+  </div>
 </section>
-<p class="muted center">{% if charging %}First {{ trial_days }} days free · {% endif %}<a href="{% url 'signup' %}">Create an account</a> · <a href="{% url 'login' %}">Sign in</a></p>
+<div class="hero-actions bottom-cta">
+  <a class="btn big" href="{% url 'signup' %}">Create an account</a>
+</div>
+{% if charging %}<p class="muted center">First {{ trial_days }} days free.</p>{% endif %}
 {% endblock %}

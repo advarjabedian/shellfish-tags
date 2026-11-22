@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Shellfish harvest closures{% endblock %}
 {% block content %}
+{% if not user.is_authenticated %}
+<section class="hero hero-top">
+  <p class="hero-title">Scan shellfish tags with AI</p>
+  <p class="lede">Snap a photo. AI reads the tag. Everything is saved to your account.</p>
+  {% include "_tabs.html" with active="closures" %}
+</section>
+{% endif %}
 <h1>Shellfish harvest closures and recalls</h1>
 <p>Harvest-area status from each state's shellfish agency, checked every few hours, with an email when an area closes or reopens and when a recall is issued. Free.</p>
 
@@ -55,11 +62,4 @@
 
 <p class="muted" style="margin-top:1.5rem">Each state's status is the agency's own published data, copied as of the time shown; it can change at any hour. Always confirm with the agency before harvesting, buying or selling. Nothing here says any shellfish is safe. Covered so far: Florida, Washington (biotoxin zones), Virginia (conditional areas) and Maine.</p>
 
-{% if not user.is_authenticated %}
-<div class="card">
-  <h2 style="margin-top:0">Receiving shellfish?</h2>
-  <p>Photograph each tag at the dock and get the receiving record filled in for you, a 90-day clock on every paper tag, and every recall checked against what you hold and shipped.</p>
-  <a class="btn" href="{% url 'signup' %}">Try it free</a>
-</div>
-{% endif %}
 {% endblock %}

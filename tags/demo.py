@@ -27,8 +27,8 @@ SESSION_KEY = "demo_scans"
 def home(request):
     if request.user.is_authenticated:
         return redirect("tags:dashboard")
-    return render(request, "home.html", {"left": _left(request), "trial_days": settings.TRIAL_DAYS,
-                                         "charging": settings.CHARGING_ENABLED})
+    return render(request, "home.html", {"left": _left(request), "busy": _busy(request),
+                                         "trial_days": settings.TRIAL_DAYS, "charging": settings.CHARGING_ENABLED})
 
 
 def _network(request):

@@ -1,0 +1,32 @@
+{% if busy %}
+<p>{{ busy }} <a href="{% url 'signup' %}">Create an account</a> to scan as many tags as you receive.</p>
+{% elif left %}
+<form class="scan-form" method="post" action="{% url 'try' %}" enctype="multipart/form-data" id="scan-form">{% csrf_token %}
+  <input type="file" name="photo" id="scan-camera" accept="image/*" capture="environment" hidden>
+  <input type="file" name="photo" id="scan-choose" accept="image/*" hidden>
+  <div class="hero-actions">
+    <label class="btn big" for="scan-camera">Take a photo</label>
+    <label class="btn big secondary" for="scan-choose">Choose a photo</label>
+  </div>
+  <p class="muted reading-hint">{{ left }} free scan{{ left|pluralize }}, no account needed. One tag per photo; it is read and then thrown away.</p>
+  <p class="reading" hidden><span class="spinner"></span> Reading your tag. This takes about ten seconds.</p>
+</form>
+<script>
+(function () {
+  var form = document.getElementById("scan-form");
+  function send() {
+    form.querySelector(".reading").hidden = false;
+    form.querySelector(".hero-actions").hidden = true;
+    form.querySelector(".reading-hint").hidden = true;
+    form.submit();
+  }
+  ["scan-camera", "scan-choose"].forEach(function (id) {
+    var input = document.getElementById(id);
+    input.addEventListener("change", function () { if (input.files.length) send(); });
+  });
+})();
+</script>
+{% else %}
+<p><strong>You have used the free scans.</strong> Create an account to scan every tag you receive{% if charging %}; the first {{ trial_days }} days are free{% endif %}.</p>
+<div class="hero-actions"><a class="btn big" href="{% url 'signup' %}">Create an account</a></div>
+{% endif %}

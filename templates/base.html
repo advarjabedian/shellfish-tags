@@ -21,7 +21,9 @@
     {% if user.is_superuser %}
     <a href="{% url 'leads:list' %}"{% if path|slice:":11" == "/app/leads/" %} class="active" aria-current="page"{% endif %}>Leads</a>
     {% endif %}
+    {% if user.is_authenticated %}
     <a href="{% url 'watch:index' %}"{% if path|slice:":10" == "/closures/" %} class="active" aria-current="page"{% endif %}>Closures</a>
+    {% endif %}
   </nav>
   {% endwith %}
   {% if user.is_authenticated %}
@@ -30,7 +32,7 @@
     <button class="link" type="submit">Sign out</button>
   </form>
   {% else %}
-  <nav style="flex:0"><a href="{% url 'login' %}">Sign in</a></nav>
+  <a class="btn small signin" href="{% url 'login' %}">Sign in</a>
   {% endif %}
 </header>
 <main>

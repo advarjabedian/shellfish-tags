@@ -128,3 +128,18 @@ details.card summary { cursor: pointer; }
 .tier-price small { font-size: 1rem; font-weight: 500; color: var(--muted); }
 .tier-amount { color: var(--ink); }
 .center { text-align: center; }
+
+/* Visitor tabs (Scan a tag / See closures), the speed label and the sign-in button */
+.tabs { display: inline-flex; gap: .25rem; padding: .3rem; margin: 0 auto 1.75rem; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; }
+.tabs a { padding: .6rem 1.4rem; border-radius: 999px; text-decoration: none; color: var(--ink); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.tabs a.on { background: var(--brand); color: #fff; }
+.tabs a:not(.on):hover { background: var(--wash); }
+.hero-top { padding-bottom: 0; }
+.hero-title { font-size: clamp(2.1rem, 7vw, 3.4rem); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; margin: 0 0 .75rem; }
+.showcase-arrow { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.showcase-arrow .speed { font-size: .95rem; font-weight: 600; color: var(--brand); white-space: nowrap; }
+@media (max-width: 819px) { .showcase-arrow { transform: none; flex-direction: row; gap: .6rem; } .showcase-arrow span[aria-hidden] { transform: rotate(90deg); } }
+.top .btn.signin { margin-left: auto; background: #fff; color: var(--brand); border-color: #fff; white-space: nowrap; }
+.top .btn.signin:hover { background: #e8f1f4; }
+.bottom-cta { margin-top: .5rem; }
+.scan-form .reading { font-weight: 600; }
