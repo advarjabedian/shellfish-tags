@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Shellfish tags: scan shellfish tags with AI{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-text">
+    <h1>Scan shellfish tags with AI</h1>
+    <p class="lede">Photograph a tag at the receiving door. The harvest date, area and certificate number are read for you, the receiving log fills itself in, and every recall is checked against what you hold.</p>
+    <div class="hero-actions">
+      <a class="btn big" href="{% url 'try' %}">Scan a tag</a>
+      <a class="btn big secondary" href="{% url 'watch:index' %}">See closures</a>
+    </div>
+    <p class="muted small">{% if left %}Try it now: {{ left }} free scan{{ left|pluralize }}, no account needed.{% else %}You have used the free scans. <a href="{% url 'signup' %}">Create an account</a> to keep going.{% endif %}</p>
+  </div>
+  <div class="hero-demo" aria-hidden="true">
+    <div class="mock-tag">
+      <div class="mock-head">DEALER TAG · KEEP 90 DAYS</div>
+      <div class="mock-line"><span>Harvest date</span><b>11/10/2026</b></div>
+      <div class="mock-line"><span>Area</span><b>Totten Inlet · I7</b></div>
+      <div class="mock-line"><span>Shipper</span><b>WA-0046-SP</b></div>
+    </div>
+    <div class="mock-arrow">→</div>
+    <div class="mock-record">
+      <div class="mock-ok">✓ Read, no doubts</div>
+      <div class="mock-row"><span>Harvested</span>11/10/2026 · WA</div>
+      <div class="mock-row"><span>Area</span>Totten Inlet - I7</div>
+      <div class="mock-row"><span>Certificate</span>WA-0046-SP</div>
+      <div class="mock-row"><span>Keep tag until</span>90 days after emptied</div>
+    </div>
+  </div>
+</section>
+
+<section class="steps">
+  <div class="step"><span class="num">1</span><h2>Photograph each tag</h2><p>On any phone, as the delivery comes in. Several at once is fine.</p></div>
+  <div class="step"><span class="num">2</span><h2>It reads the tag</h2><p>Handwritten, wet or creased. Anything it is unsure of is shown for a quick check; the rest is filed.</p></div>
+  <div class="step"><span class="num">3</span><h2>Your records are ready</h2><p>A searchable receiving log, a 90-day clock on every paper tag, and a spreadsheet for your inspector.</p></div>
+</section>
+
+<section class="features">
+  <div class="card">
+    <h2>Recalls checked for you</h2>
+    <p>When a harvest area is recalled, every tag you received from it is listed, with where it went.</p>
+  </div>
+  <div class="card">
+    <h2>Closures, free</h2>
+    <p>Harvest-area closures from Florida, Washington, Virginia and Maine, with an email when an area closes or reopens. <a href="{% url 'watch:index' %}">See them</a>.</p>
+  </div>
+  <div class="card">
+    <h2>Keep the paper tag</h2>
+    <p>The rules still ask for the paper tag for 90 days. This keeps the record, the photo and the date you can throw it away.</p>
+  </div>
+</section>
+
+<section class="price card">
+  <div>
+    <h2>One price</h2>
+    <p class="price-line"><strong>$99 a month</strong> for up to 1,500 tags, about 7¢ a tag.</p>
+    {% if charging %}<p class="muted">The first {{ trial_days }} days are free. A card is needed to start; cancel before day {{ trial_days }} and you pay nothing.</p>{% endif %}
+  </div>
+  <div class="hero-actions">
+    <a class="btn big" href="{% url 'signup' %}">Create an account</a>
+    <a class="btn big secondary" href="{% url 'login' %}">Sign in</a>
+  </div>
+</section>
+{% endblock %}

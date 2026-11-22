@@ -18,7 +18,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Company
 from .plans import PAID, PLANS, plan_for, tags_this_month
-from .views import company_required
+from .views import company_required, needs_card
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,12 @@ def _absolute(request, name):
     return request.build_absolute_uri(reverse(name))
 
 
-@company_required
+def trial_days(company):
+    """Days free before the first charge: one trial per business, never a second."""
+    return 0 if company.stripe_subscription_id else settings.TRIAL_DAYS
+
+
+@company_required(allow_unpaid=True)
 def billing_page(request):
     company = request.company
     plan = plan_for(company)
@@ -43,15 +48,17 @@ def billing_page(request):
         "company": company,
         "plan": plan,
         "used": tags_this_month(company),
-        # Only plans that can be bought (have a Stripe price), plus Free and whatever plan is current.
-        "plans": [PLANS[k] for k in ("free", *PAID)
-                  if k == "free" or PLANS[k].stripe_price or k == plan.key or not enabled()],
+        # Only plans that can be bought (have a Stripe price), and whatever plan is current.
+        # There is no free plan to choose: a card is needed to start, with a free trial first.
+        "plans": [PLANS[k] for k in PAID if PLANS[k].stripe_price or k == plan.key or not enabled()],
+        "needs_card": needs_card(request.user, company),
+        "trial_days": trial_days(company),
         "enabled": enabled(),
         "charging": settings.CHARGING_ENABLED,
     })
 
 
-@company_required
+@company_required(allow_unpaid=True)
 @require_POST
 def checkout(request):
     plan = PLANS.get(request.POST.get("plan", ""))
@@ -66,7 +73,10 @@ def checkout(request):
         # Lets a pilot customer (or a live test) enter a promotion code such as a free first month.
         "allow_promotion_codes": True,
         "metadata": {"company_id": str(company.pk), "plan": plan.key},
-        "subscription_data": {"metadata": {"company_id": str(company.pk), "plan": plan.key}},
+        "subscription_data": {"metadata": {"company_id": str(company.pk), "plan": plan.key},
+                              **({"trial_period_days": trial_days(company)} if trial_days(company) else {})},
+        # A card is taken even when the first weeks are free; it is charged when the trial ends.
+        "payment_method_collection": "always",
         "success_url": _absolute(request, "billing") + "?done=1",
         "cancel_url": _absolute(request, "billing"),
     }
@@ -83,7 +93,7 @@ def checkout(request):
     return redirect(session.url)
 
 
-@company_required
+@company_required(allow_unpaid=True)
 @require_POST
 def portal(request):
     company = request.company

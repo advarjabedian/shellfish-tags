@@ -2,6 +2,7 @@ from functools import wraps
 
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
@@ -9,10 +10,22 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import BusinessForm, SignupForm
+from .plans import PAID, plan_for
 
 
-def company_required(view):
-    """Login required, and the login must belong to a company. Sets request.company."""
+def needs_card(user, company):
+    """With charging on, a business gets past the billing page only on a paid plan (a running
+    subscription, including its free trial, or a plan set by staff). Staff are never stopped."""
+    return settings.CHARGING_ENABLED and not user.is_staff and plan_for(company).key not in PAID
+
+
+def company_required(view=None, *, allow_unpaid=False):
+    """Login required, and the login must belong to a company. Sets request.company.
+
+    With charging on, a business without a paid plan is sent to the billing page to add a card,
+    except on the pages marked allow_unpaid (billing itself, and its settings)."""
+    if view is None:
+        return lambda v: company_required(v, allow_unpaid=allow_unpaid)
 
     @login_required
     @wraps(view)
@@ -21,6 +34,8 @@ def company_required(view):
         if profile is None:
             return redirect(f"{reverse('business_setup')}?{urlencode({'next': request.get_full_path()})}")
         request.company = profile.company
+        if not allow_unpaid and needs_card(request.user, request.company):
+            return redirect("billing")
         return view(request, *args, **kwargs)
 
     return wrapped
@@ -32,7 +47,7 @@ def signup(request):
     form = SignupForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         login(request, form.save())
-        return redirect("tags:dashboard")
+        return redirect("billing" if settings.CHARGING_ENABLED else "tags:dashboard")
     return render(request, "accounts/signup.html", {"form": form})
 
 
@@ -51,7 +66,7 @@ def business_setup(request):
     return render(request, "accounts/business_setup.html", {"form": form})
 
 
-@company_required
+@company_required(allow_unpaid=True)
 def company_settings(request):
     if request.method == "POST":
         request.company.auto_confirm = request.POST.get("auto_confirm") == "1"

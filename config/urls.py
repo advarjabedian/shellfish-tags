@@ -1,18 +1,16 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from django.shortcuts import redirect
 from django.urls import include, path
+
+from tags import demo
 
 from accounts import billing
 from accounts import views as account_views
 
 
-def home(request):
-    return redirect("tags:dashboard" if request.user.is_authenticated else "watch:index")
-
-
 urlpatterns = [
-    path("", home),
+    path("", demo.home, name="home"),
+    path("try/", demo.try_scan, name="try"),
     path("closures/", include("watch.urls")),
     path("app/billing/", billing.billing_page, name="billing"),
     path("app/billing/checkout/", billing.checkout, name="billing_checkout"),

@@ -134,7 +134,7 @@ class EmailTests(TestCase):
 class PageTests(TestCase):
     def test_the_closures_page_is_public_and_is_the_home_page_for_visitors(self):
         update_state("FL", fl("open", "closed"))
-        self.assertRedirects(self.client.get("/"), reverse("watch:index"))
+        self.assertContains(self.client.get("/"), reverse("watch:index"))   # the front page links here
         page = self.client.get(reverse("watch:index"))
         self.assertContains(page, "closed in Florida")
         state = self.client.get(reverse("watch:state", args=["fl"]))

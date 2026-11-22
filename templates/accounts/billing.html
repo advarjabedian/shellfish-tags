@@ -9,8 +9,17 @@
 </div>
 {% else %}
 <h1>Plan and billing</h1>
-{% if request.GET.done %}<ul class="messages"><li>Thank you. Your plan updates as soon as the payment is confirmed, usually within a minute.</li></ul>{% endif %}
+{% if request.GET.done %}<ul class="messages"><li>Thank you. Your plan updates as soon as Stripe confirms it, usually within a minute; reload this page.</li></ul>{% endif %}
 
+{% if needs_card %}
+<div class="card start">
+  <h2 style="margin-top:0">Add a card to start</h2>
+  {% if trial_days %}
+  <p>The first <strong>{{ trial_days }} days are free</strong>. Your card is charged only after that, and you can cancel any time before then and pay nothing.</p>
+  {% endif %}
+  <p class="muted">Choose a plan below. Payment is handled by Stripe; the card never touches this site.</p>
+</div>
+{% else %}
 <div class="card">
   <p><strong>{{ plan.name }}</strong> plan: {{ used }} of {{ plan.monthly_tags }} tags read this month.</p>
   {% if company.subscription_status and company.subscription_status != "active" %}<p class="muted">Subscription status: {{ company.subscription_status }}.</p>{% endif %}
@@ -19,6 +28,7 @@
   <form method="post" action="{% url 'billing_portal' %}">{% csrf_token %}<button class="btn secondary">Change card, plan or cancel</button></form>
   {% endif %}
 </div>
+{% endif %}
 
 <div class="tiles">
   {% for p in plans %}
@@ -27,13 +37,13 @@
     <span class="t">{{ p.price_label }} · {{ p.monthly_tags }} tags a month</span>
     {% if p.key != "free" and p.key != plan.key and enabled and p.stripe_price %}
     <form method="post" action="{% url 'billing_checkout' %}" style="margin-top:.6rem">{% csrf_token %}
-      <input type="hidden" name="plan" value="{{ p.key }}"><button class="btn small">Choose</button></form>
+      <input type="hidden" name="plan" value="{{ p.key }}"><button class="btn small">{% if needs_card and trial_days %}Start {{ trial_days }} days free{% else %}Choose{% endif %}</button></form>
     {% elif p.key == plan.key %}<div class="muted" style="margin-top:.6rem">Your plan</div>{% endif %}
   </div>
   {% endfor %}
 </div>
 {% if not enabled %}<p class="muted">Online payment is not set up yet. To change plans, contact us.</p>{% endif %}
-<p class="muted">The first month of a paid plan is refunded in full if you ask.</p>
+{% if not trial_days %}<p class="muted">The first month of a paid plan is refunded in full if you ask.</p>{% endif %}
 {% endif %}
 
 <div class="card">

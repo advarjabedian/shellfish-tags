@@ -186,6 +186,15 @@ MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
 # tag), and no plans or checkout are offered. CHARGING_ENABLED=1 brings back plans and Stripe.
 CHARGING_ENABLED = env_bool("CHARGING_ENABLED", False)
 EARLY_ACCESS_TAGS = int(os.environ.get("EARLY_ACCESS_TAGS", "1000"))
+# With charging on, a card is needed to get into the app; the first charge comes after this many
+# free days (one trial per business).
+TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "30"))
+
+# Free scans on the front page for people not signed in: one photo at a time, nothing stored.
+# Each is a paid read (about 2 cents), so they are capped per browser, per network and per day.
+DEMO_SCANS_PER_BROWSER = int(os.environ.get("DEMO_SCANS_PER_BROWSER", "3"))
+DEMO_SCANS_PER_NETWORK_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_NETWORK_PER_DAY", "12"))
+DEMO_SCANS_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_DAY", "150"))
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_PRICE_RESTAURANT = os.environ.get("STRIPE_PRICE_RESTAURANT", "")

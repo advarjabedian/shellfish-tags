@@ -30,12 +30,33 @@ def photos(n, start=0):
 class AllowanceTests(TestCase):
     def setUp(self):
         self.user, self.company = make_login()
+        self.company.plan = plans.DEALER          # set by staff, so no card is asked for
+        self.company.save()
         self.client.force_login(self.user)
 
     def upload(self, files):
         return self.client.post(reverse("tags:upload"), {"photos": files, "received_on": "2026-11-20"}, follow=True)
 
-    def test_the_free_plan_reads_25_tags_a_month_then_stops(self):
+    def test_without_a_paid_plan_a_business_is_sent_to_add_a_card(self):
+        self.company.plan = plans.FREE
+        self.company.save()
+        response = self.upload(photos(1))
+        self.assertRedirects(response, reverse("billing"))
+        self.assertEqual(TagScan.objects.count(), 0)
+        self.assertContains(response, "Add a card to start")
+        self.assertContains(response, "The first <strong>30 days are free</strong>", html=False)
+        for name in ("tags:dashboard", "tags:log", "recalls:list"):
+            self.assertRedirects(self.client.get(reverse(name)), reverse("billing"))
+
+    def test_staff_are_never_asked_for_a_card(self):
+        self.company.plan = plans.FREE
+        self.company.save()
+        self.user.is_staff = True
+        self.user.save()
+        self.assertEqual(self.client.get(reverse("tags:dashboard")).status_code, 200)
+
+    @override_settings(CHARGING_ENABLED=False, EARLY_ACCESS_TAGS=25)
+    def test_the_monthly_allowance_stops_reading(self):
         self.upload(photos(20))
         response = self.upload(photos(10, start=20))
         self.assertEqual(TagScan.objects.count(), 25)
@@ -81,7 +102,9 @@ class AllowanceTests(TestCase):
     def test_another_company_cannot_open_a_batch(self):
         self.upload(photos(2))
         batch = TagScan.objects.first().batch
-        other, _ = make_login("rival@example.com", "Rival")
+        other, rival = make_login("rival@example.com", "Rival")
+        rival.plan = plans.DEALER
+        rival.save()
         self.client.force_login(other)
         self.assertEqual(self.client.get(reverse("tags:batch", args=[batch])).status_code, 404)
 
@@ -95,8 +118,13 @@ class StripeTests(TestCase):
 
     def test_billing_page_shows_usage_and_plans(self):
         page = self.client.get(reverse("billing"))
-        self.assertContains(page, "0 of 25 tags read this month")
-        self.assertContains(page, "Dealer")
+        self.assertContains(page, "Add a card to start")
+        self.assertContains(page, "Start 30 days free")
+        self.assertNotContains(page, "Free</span>")
+        self.company.plan = plans.DEALER
+        self.company.save()
+        page = self.client.get(reverse("billing"))
+        self.assertContains(page, "0 of 1500 tags read this month")
 
     @override_settings(STRIPE_PRICE_RESTAURANT="")
     def test_a_plan_without_a_stripe_price_is_not_offered(self):
@@ -119,6 +147,18 @@ class StripeTests(TestCase):
         self.assertEqual(params["client_reference_id"], str(self.company.pk))
         self.assertEqual(params["customer_email"], self.user.email)
         self.assertTrue(params["allow_promotion_codes"])
+        self.assertEqual(params["subscription_data"]["trial_period_days"], 30)
+        self.assertEqual(params["payment_method_collection"], "always")
+
+    def test_a_business_that_has_subscribed_before_gets_no_second_trial(self):
+        self.company.stripe_subscription_id, self.company.subscription_status = "sub_old", "canceled"
+        self.company.save()
+        fake = mock.MagicMock()
+        fake.v1.checkout.sessions.create.return_value = SimpleNamespace(url="https://checkout.stripe.test/s")
+        with mock.patch("accounts.billing.client", return_value=fake):
+            self.client.post(reverse("billing_checkout"), {"plan": "dealer"})
+        params = fake.v1.checkout.sessions.create.call_args.kwargs["params"]
+        self.assertNotIn("trial_period_days", params["subscription_data"])
 
     def test_an_unknown_plan_is_refused(self):
         response = self.client.post(reverse("billing_checkout"), {"plan": "free"}, follow=True)

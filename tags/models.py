@@ -218,3 +218,12 @@ class Movement(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} {self.quantity} {self.customer}".strip()
+
+
+class DemoScan(models.Model):
+    """One free scan from the front page, by someone not signed in. Kept only to count them, so
+    the free scans cannot run up the reading bill: no photo and no reading are stored."""
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    network = models.CharField(max_length=64, db_index=True)   # hashed IP address, never the address
+    read_ok = models.BooleanField(default=False)
