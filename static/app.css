@@ -171,3 +171,13 @@ details.card summary { cursor: pointer; }
   .tabs a { font-size: .95rem; }
   .tier-price { font-size: 1.45rem; }
 }
+
+/* Toggle buttons in place of checkboxes (closure alert states): one row, wrapping on a phone */
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip { position: relative; margin: 0; font-weight: 500; cursor: pointer; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip span { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem 1.1rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); user-select: none; }
+.chip:hover span { border-color: var(--brand); }
+.chip input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; }
+.chip input:checked + span::before { content: "✓"; margin-right: .4rem; }
+.chip input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }

@@ -23,7 +23,6 @@ from .sources import SOURCES, STATE_CHOICES
 class SubscribeForm(forms.Form):
     email = forms.EmailField(label="Your email")
     states = forms.MultipleChoiceField(label="States", choices=STATE_CHOICES, widget=forms.CheckboxSelectMultiple)
-    note = forms.CharField(label="Your business (optional)", max_length=200, required=False)
     website = forms.CharField(required=False, widget=forms.HiddenInput)   # left empty by people, filled by bots
 
 
@@ -48,7 +47,6 @@ def index(request):
         email = form.cleaned_data["email"].strip().lower()
         sub, _ = Subscriber.objects.get_or_create(email=email, defaults={"states": ""})
         sub.states = ",".join(form.cleaned_data["states"])
-        sub.note = form.cleaned_data["note"]
         sub.unsubscribed_at = None
         sub.save()
         if not sub.confirmed_at:
