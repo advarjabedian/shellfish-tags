@@ -59,7 +59,9 @@ def dashboard(request):
 @company_required
 def upload(request):
     form = UploadForm(request.POST or None, request.FILES or None)
-    allowance = plans.remaining(request.company)
+    # Staff (the founder, giving demos) have no monthly limit.
+    unlimited = request.user.is_staff
+    allowance = len(request.FILES.getlist("photos")) if unlimited else plans.remaining(request.company)
     if request.method == "POST" and form.is_valid():
         created, skipped = [], []
         batch = uuid.uuid4().hex
@@ -70,8 +72,7 @@ def upload(request):
                 request,
                 f"{over} photo{'s' if over != 1 else ''} not read: no more tags can be read this month "
                 f"({plans.ceiling(plans.plan_for(request.company)):,} at most on this plan). "
-                + ("Move to a larger plan under Plan and billing." if settings.CHARGING_ENABLED
-                   else "Get in touch and we will raise it."),
+                + "Move to a larger plan under Plan and billing.",
             )
             photos = photos[:allowance]
         for photo in photos:
@@ -107,9 +108,10 @@ def upload(request):
     return render(request, "tags/upload.html", {
         "form": form,
         "allowance": allowance,
+        "unlimited": unlimited,
         "included_left": plans.included_left(request.company),
         "plan": plan,
-        "next_plan": plans.next_plan(plan) if settings.CHARGING_ENABLED else None,
+        "next_plan": plans.next_plan(plan),
     })
 
 

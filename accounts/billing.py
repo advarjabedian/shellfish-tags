@@ -82,7 +82,6 @@ def billing_page(request):
         "trial_days": trial_days(company),
         "subscribed": _subscribed(company),
         "enabled": enabled(),
-        "charging": settings.CHARGING_ENABLED,
     })
 
 
@@ -90,7 +89,7 @@ def billing_page(request):
 @require_POST
 def checkout(request):
     plan = PLANS.get(request.POST.get("plan", ""))
-    if not settings.CHARGING_ENABLED or not enabled() or not plan or plan.key not in OFFERED or not plan.stripe_price:
+    if not enabled() or not plan or plan.key not in OFFERED or not plan.stripe_price:
         messages.error(request, "That plan cannot be bought online yet.")
         return redirect("billing")
     company = request.company

@@ -10,6 +10,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.models import Company
 from tags import reader
 from tags.models import Movement, TagScan
 
@@ -75,6 +76,8 @@ class AccessTests(AppTestCase):
 
     def test_a_login_without_a_business_sets_one_up_then_carries_on(self):
         self.user.profile.delete()
+        self.user.is_staff = True          # an admin login; others would be asked for a card next
+        self.user.save()
         response = self.client.get(reverse("tags:upload"))
         setup = reverse("business_setup") + "?next=%2Fapp%2Fupload%2F"
         self.assertRedirects(response, setup)
@@ -276,7 +279,8 @@ class SignupTests(TestCase):
         response = self.client.post(reverse("signup"), {
             "email": "Owner@Dockside.example", "password": "a long enough pass 42",
         })
-        self.assertRedirects(response, reverse("tags:dashboard"))
+        self.assertRedirects(response, reverse("billing"))          # a card next, with the free trial
+        Company.objects.filter(profiles__user__email="owner@dockside.example").update(plan="dealer")
         page = self.client.get(reverse("tags:dashboard"))
         self.assertContains(page, "owner@dockside.example")      # named after the email until renamed
         self.assertContains(page, "Start with one tag")

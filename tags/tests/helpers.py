@@ -14,8 +14,9 @@ def photo_bytes(color=(200, 180, 120), size=(640, 480), fmt="JPEG"):
     return out.getvalue()
 
 
-def make_login(email="buyer@example.com", company_name="Harbor Fish", kind=Company.DEALER, state="CA"):
-    company = Company.objects.create(name=company_name, kind=kind, state=state)
+def make_login(email="buyer@example.com", company_name="Harbor Fish", kind=Company.DEALER, state="CA", plan="dealer"):
+    # A paid plan set by hand (no Stripe subscription), so the app opens without a card.
+    company = Company.objects.create(name=company_name, kind=kind, state=state, plan=plan)
     user = get_user_model().objects.create_user(username=email, email=email, password="correct horse 9")
     Profile.objects.create(user=user, company=company)
     return user, company

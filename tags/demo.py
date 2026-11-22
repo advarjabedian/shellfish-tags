@@ -28,7 +28,7 @@ def home(request):
     if request.user.is_authenticated:
         return redirect("tags:dashboard")
     return render(request, "home.html", {"left": _left(request), "busy": _busy(request),
-                                         "trial_days": settings.TRIAL_DAYS, "charging": settings.CHARGING_ENABLED})
+                                         "trial_days": settings.TRIAL_DAYS})
 
 
 def _network(request):
@@ -86,8 +86,7 @@ def _result(reading, jpeg):
 
 
 def try_scan(request):
-    context = {"left": _left(request), "busy": _busy(request), "trial_days": settings.TRIAL_DAYS,
-               "charging": settings.CHARGING_ENABLED}
+    context = {"left": _left(request), "busy": _busy(request), "trial_days": settings.TRIAL_DAYS}
     if request.method != "POST":
         return render(request, "try.html", context)
 
@@ -109,8 +108,10 @@ def try_scan(request):
         context["error"] = str(exc)
         return render(request, "try.html", context)
 
-    record = DemoScan.objects.create(network=_network(request))
+    # Staff demos are not counted, so they never use up the scans of the network they are on.
+    record = None
     if not _unlimited(request):
+        record = DemoScan.objects.create(network=_network(request))
         request.session[SESSION_KEY] = request.session.get(SESSION_KEY, 0) + 1
     try:
         reading = reader.read(data)
@@ -120,8 +121,9 @@ def try_scan(request):
         logger.exception("Free scan failed")
         context["error"] = "Something went wrong while reading this photo. Try another."
     else:
-        record.read_ok = True
-        record.save(update_fields=["read_ok"])
+        if record:
+            record.read_ok = True
+            record.save(update_fields=["read_ok"])
         context["result"] = _result(reading, jpeg)
     context["left"] = _left(request)
     return render(request, "try.html", context)

@@ -80,6 +80,7 @@ class FrontPageTests(TestCase):
         for _ in range(5):
             response = self.client.post(reverse("try"), {"photo": photo()})
         self.assertContains(response, "SAMPLE Oysters")
+        self.assertEqual(DemoScan.objects.count(), 0)        # not counted against the network
 
     def test_a_file_that_is_not_a_photo_costs_no_scan(self):
         bad = SimpleUploadedFile("tag.jpg", b"not a picture", "image/jpeg")

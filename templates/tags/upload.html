@@ -4,8 +4,10 @@
 <p class="crumb"><a href="{% url 'tags:dashboard' %}">← Tags</a></p>
 <div class="card narrow" style="max-width:560px">
   <h1>Add tags</h1>
-  {% if allowance == 0 %}
-  <ul class="messages"><li class="warning">No more tags can be read this month. {% if plan.key == "early" or not next_plan %}Get in touch and we will raise it.{% else %}<a href="{% url 'billing' %}">Move to {{ next_plan.name }}</a> to keep reading.{% endif %}</li></ul>
+  {% if unlimited %}
+  <p class="muted">Staff account: no monthly limit.</p>
+  {% elif allowance == 0 %}
+  <ul class="messages"><li class="warning">No more tags can be read this month. {% if not next_plan %}Get in touch and we will raise it.{% else %}<a href="{% url 'billing' %}">Move to {{ next_plan.name }}</a> to keep reading.{% endif %}</li></ul>
   {% elif included_left < 0 %}
   <ul class="messages"><li class="warning">This month you are past the {{ plan.monthly_tags }} tags on the {{ plan.name }} plan. Tags are still read{% if next_plan %}; <a href="{% url 'billing' %}">move to {{ next_plan.name }}</a> ({{ next_plan.price_label }}, up to {{ next_plan.monthly_tags }} tags){% else %}; get in touch about a larger plan{% endif %}.</li></ul>
   {% endif %}
@@ -33,7 +35,7 @@
     <div class="field">{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}
       <div class="help">These apply to every photo in this batch. Leave blank if they differ.</div></div>
     <div class="actions"><button class="btn" type="submit" id="submit" disabled>Read these tags</button></div>
-    {% if included_left >= 0 %}<p class="muted">{{ included_left }} tag{{ included_left|pluralize }} left this month on the {{ plan.name }} plan.</p>{% endif %}
+    {% if not unlimited and included_left >= 0 %}<p class="muted">{{ included_left }} tag{{ included_left|pluralize }} left this month on the {{ plan.name }} plan.</p>{% endif %}
   </form>
 </div>
 

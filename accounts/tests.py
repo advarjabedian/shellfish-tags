@@ -26,7 +26,7 @@ def photos(n, start=0):
             for i in range(start, start + n)]
 
 
-@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True, CHARGING_ENABLED=True)
+@override_settings(MEDIA_ROOT=MEDIA, TAG_READER_BACKEND="fake", RUN_JOBS_INLINE=True)
 class AllowanceTests(TestCase):
     def setUp(self):
         self.user, self.company = make_login()
@@ -55,14 +55,29 @@ class AllowanceTests(TestCase):
         self.user.save()
         self.assertEqual(self.client.get(reverse("tags:dashboard")).status_code, 200)
 
-    @override_settings(CHARGING_ENABLED=False, EARLY_ACCESS_TAGS=25)
-    def test_the_monthly_allowance_stops_reading(self):
-        self.upload(photos(20))
-        response = self.upload(photos(10, start=20))
-        self.assertEqual(TagScan.objects.count(), 25)
-        self.assertContains(response, "5 photos not read")
-        self.assertEqual(plans.remaining(self.company), 0)
-        self.assertContains(self.client.get(reverse("tags:upload")), "No more tags can be read this month")
+    def test_the_monthly_ceiling_stops_reading(self):
+        small = plans.Plan(plans.STARTER, "Starter", 10, "$49 / month", "STRIPE_PRICE_STARTER")
+        self.company.plan = plans.STARTER
+        self.company.save()
+        with mock.patch.dict(plans.PLANS, {plans.STARTER: small}):
+            self.upload(photos(15))
+            response = self.upload(photos(10, start=15))
+            self.assertEqual(TagScan.objects.count(), 20)
+            self.assertContains(response, "5 photos not read")
+            self.assertEqual(plans.remaining(self.company), 0)
+            self.assertContains(self.client.get(reverse("tags:upload")), "No more tags can be read this month")
+
+    def test_staff_have_no_monthly_limit(self):
+        small = plans.Plan(plans.STARTER, "Starter", 2, "$49 / month", "STRIPE_PRICE_STARTER")
+        self.company.plan = plans.STARTER
+        self.company.save()
+        self.user.is_staff = True
+        self.user.save()
+        with mock.patch.dict(plans.PLANS, {plans.STARTER: small}):
+            response = self.upload(photos(6))
+            self.assertEqual(TagScan.objects.count(), 6)
+            self.assertNotContains(response, "not read")
+            self.assertContains(self.client.get(reverse("tags:upload")), "no monthly limit")
 
     def test_a_paid_plan_keeps_reading_past_its_tags_up_to_twice_them(self):
         small = plans.Plan(plans.STARTER, "Starter", 2, "$49 / month", "STRIPE_PRICE_STARTER")
@@ -123,12 +138,12 @@ class AllowanceTests(TestCase):
         self.assertEqual(self.client.get(reverse("tags:batch", args=[batch])).status_code, 404)
 
 
-@override_settings(CHARGING_ENABLED=True, STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_x",
+@override_settings(STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_x",
                    STRIPE_PRICE_DEALER="price_dealer", STRIPE_PRICE_RESTAURANT="price_rest",
                    STRIPE_PRICE_STARTER="price_starter")
 class StripeTests(TestCase):
     def setUp(self):
-        self.user, self.company = make_login()
+        self.user, self.company = make_login(plan=plans.FREE)       # a new business, before its card
         self.client.force_login(self.user)
 
     def test_billing_page_shows_usage_and_plans(self):
@@ -255,7 +270,7 @@ class StripeTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
 
-@override_settings(CHARGING_ENABLED=True, STRIPE_SECRET_KEY="rk_test_x", STRIPE_WEBHOOK_SECRET="whsec_real_test")
+@override_settings(STRIPE_SECRET_KEY="rk_test_x", STRIPE_WEBHOOK_SECRET="whsec_real_test")
 class RealStripeEventTests(TestCase):
     """Signed with the real library and parsed by it: Stripe objects, not dicts."""
 
@@ -303,32 +318,3 @@ class RealStripeEventTests(TestCase):
         response = self.client.post(reverse("stripe_webhook"), data="{}", content_type="application/json",
                                     HTTP_STRIPE_SIGNATURE="t=1,v1=bad")
         self.assertEqual(response.status_code, 400)
-
-
-@override_settings(CHARGING_ENABLED=False, EARLY_ACCESS_TAGS=1000, STRIPE_SECRET_KEY="sk_test_x",
-                   STRIPE_PRICE_DEALER="price_dealer")
-class EarlyAccessTests(TestCase):
-    """Charging off: everyone reads free up to the early-access cap, and nothing can be bought."""
-
-    def setUp(self):
-        self.user, self.company = make_login()
-        self.client.force_login(self.user)
-
-    def test_every_company_is_on_early_access(self):
-        self.assertEqual(plans.plan_for(self.company).key, plans.EARLY)
-        self.assertEqual(plans.remaining(self.company), 1000)
-        self.company.plan = plans.DEALER
-        self.assertEqual(plans.plan_for(self.company).monthly_tags, 1000)
-
-    def test_billing_page_offers_no_plans(self):
-        page = self.client.get(reverse("billing"))
-        self.assertContains(page, "Early access")
-        self.assertNotContains(page, "$99 / month")
-        self.assertNotContains(page, reverse("billing_checkout"))
-        self.assertContains(page, "Business name")
-
-    def test_checkout_is_refused(self):
-        with mock.patch("accounts.billing.client") as fake:
-            response = self.client.post(reverse("billing_checkout"), {"plan": "dealer"})
-        fake.assert_not_called()
-        self.assertRedirects(response, reverse("billing"))

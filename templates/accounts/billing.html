@@ -1,13 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Plan and billing{% endblock %}
 {% block content %}
-{% if not charging %}
-<h1>Plan and settings</h1>
-<div class="card">
-  <p><strong>Early access:</strong> free while we get started. {{ used }} tag{{ used|pluralize }} read this month.</p>
-  <p class="muted">Up to {{ plan.monthly_tags }} tags a month. Need more? Just ask.</p>
-</div>
-{% else %}
 <h1>Plan and billing</h1>
 {% if request.GET.done %}<ul class="messages"><li>Thank you. Your plan updates as soon as Stripe confirms it, usually within a minute; reload this page.</li></ul>{% endif %}
 
@@ -46,7 +39,6 @@
 {% if not enabled %}<p class="muted">Online payment is not set up yet. To change plans, contact us.</p>{% endif %}
 <p class="muted">Both plans do everything. A busy month never stops your scans; you'll be asked to move up.</p>
 {% if not trial_days %}<p class="muted">The first month of a paid plan is refunded in full if you ask.</p>{% endif %}
-{% endif %}
 
 <div class="card">
   <h2 style="margin-top:0">Settings</h2>

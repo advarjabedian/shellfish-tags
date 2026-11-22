@@ -181,13 +181,9 @@ TAG_RETENTION_DAYS = 90
 MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
 
 # --- Billing (Stripe) -----------------------------------------------------------------------
-# Charging is off while the first dealers are signed up: every company is on "Early access",
-# free, reading up to EARLY_ACCESS_TAGS a month (a cap that bounds the AI cost, about 2 cents a
-# tag), and no plans or checkout are offered. CHARGING_ENABLED=1 brings back plans and Stripe.
-CHARGING_ENABLED = env_bool("CHARGING_ENABLED", False)
-EARLY_ACCESS_TAGS = int(os.environ.get("EARLY_ACCESS_TAGS", "1000"))
-# With charging on, a card is needed to get into the app; the first charge comes after this many
-# free days (one trial per business).
+# A card is needed to get into the app (visitors get the free scans on the front page instead);
+# the first charge comes after this many free days (one trial per business). Staff are never
+# asked for a card and have no monthly limit, so the founder can demo freely.
 TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "30"))
 
 # Free scans on the front page for people not signed in: one photo at a time, nothing stored.
