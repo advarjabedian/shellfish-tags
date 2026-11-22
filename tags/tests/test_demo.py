@@ -35,6 +35,13 @@ class FrontPageTests(TestCase):
         self.assertEqual(TagScan.objects.count(), 0)
         self.assertEqual(DemoScan.objects.get().read_ok, True)
 
+    def test_an_old_tag_is_not_judged_against_today(self):
+        with mock.patch.dict("tags.reader.FAKE_READING", {"harvest_date": "2020-06-21"}):
+            response = self.client.post(reverse("try"), {"photo": photo()})
+        self.assertContains(response, "06/21/2020")
+        self.assertNotContains(response, "60 days")
+        self.assertNotContains(response, "after the day it was received")
+
     def test_three_free_scans_per_browser_then_an_account(self):
         for _ in range(3):
             self.client.post(reverse("try"), {"photo": photo()})

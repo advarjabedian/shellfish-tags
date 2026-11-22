@@ -63,7 +63,9 @@ def _busy(request):
 
 def _result(reading, jpeg):
     """What the page shows: each field read, flagged when hard to read or missing, and the verdict."""
-    scan = TagScan(received_on=timezone.localdate())
+    # No receiving date: a free scan is often an old tag, and judging its harvest date against
+    # today would raise doubts ("more than 60 days before receiving") that mean nothing here.
+    scan = TagScan(received_on=None)
     scan.apply_reading(reading)
     values, uncertain = scan.field_values(), set(scan.uncertain_fields or [])
     missing = set(tag_fields.missing_keys(scan.tag_type, values))
