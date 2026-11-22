@@ -50,12 +50,21 @@
   </div>
 </section>
 
-<section class="price card">
-  <div>
-    <h2>One price</h2>
-    <p class="price-line"><strong>$99 a month</strong> for up to 1,500 tags, about 7¢ a tag.</p>
-    {% if charging %}<p class="muted">The first {{ trial_days }} days are free. A card is needed to start; cancel before day {{ trial_days }} and you pay nothing.</p>{% endif %}
+<section class="pricing">
+  <h2>Pricing</h2>
+  <div class="tiers">
+    <div class="card tier">
+      <h3>Starter</h3>
+      <p class="price-line"><strong>$49</strong> a month</p>
+      <p>Up to 300 tags a month. For smaller dealers and busy restaurants.</p>
+    </div>
+    <div class="card tier">
+      <h3>Dealer</h3>
+      <p class="price-line"><strong>$99</strong> a month</p>
+      <p>Up to 1,500 tags a month, about 7¢ a tag.</p>
+    </div>
   </div>
+  <p class="muted">Both do everything: reading, the receiving log, recall checks and exports. A busy month never stops your tags being read.{% if charging %} The first {{ trial_days }} days are free; a card is needed to start, and if you cancel before day {{ trial_days }} you pay nothing.{% endif %}</p>
   <div class="hero-actions">
     <a class="btn big" href="{% url 'signup' %}">Create an account</a>
     <a class="btn big secondary" href="{% url 'login' %}">Sign in</a>

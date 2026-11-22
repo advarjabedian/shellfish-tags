@@ -87,8 +87,10 @@ port 587 with TLS (defaults), user, password and `DEFAULT_FROM_EMAIL` (e.g.
 
 ## 4. Stripe
 
-1. Stripe dashboard (test mode first): create a product with two monthly prices, $29 (Restaurant)
-   and $99 (Dealer). Copy the price IDs into `STRIPE_PRICE_RESTAURANT` and `STRIPE_PRICE_DEALER`.
+1. Stripe dashboard: two monthly prices, $49 (Starter) and $99 (Dealer). The Dealer price ID goes
+   in `STRIPE_PRICE_DEALER`; the live Starter price is the default of `STRIPE_PRICE_STARTER` in
+   settings (override it to use another). The key needs write access to Checkout Sessions,
+   Customer portal and Subscriptions (plan changes).
 2. Developers > API keys: the secret key into `STRIPE_SECRET_KEY`.
 3. Developers > Webhooks > Add endpoint: `https://shellfish-tags.onrender.com/stripe/webhook/`, events
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,

@@ -129,9 +129,13 @@ details.card summary { cursor: pointer; }
 .step .num { display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; align-items: center; justify-content: center; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
 .features h2 { margin-top: 0; }
-.price { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.4rem; }
-.price h2 { margin-top: 0; }
-.price-line { font-size: 1.2rem; margin: 0 0 .3rem; }
+.pricing { margin: 1.5rem 0 1rem; }
+.pricing > h2 { font-size: 1.4rem; }
+.tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.tier h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
+.tier p { margin: .3rem 0; }
+.price-line { font-size: 1.1rem; margin: 0 0 .3rem; }
+.price-line strong { font-size: 2rem; }
 .try-result { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 1rem; }
 @media (min-width: 900px) { .try-result { grid-template-columns: minmax(260px, 2fr) 3fr; align-items: start; } }
 .try-result .photo img { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #000; }

@@ -26,13 +26,31 @@ class Plan:
         return getattr(settings, self.price_setting, "") if self.price_setting else ""
 
 
+STARTER = "starter"
+
 PLANS = {
     FREE: Plan(FREE, "Free", 25, "Free"),
-    RESTAURANT: Plan(RESTAURANT, "Restaurant", 300, "$29 a month", "STRIPE_PRICE_RESTAURANT"),
+    STARTER: Plan(STARTER, "Starter", 300, "$49 a month", "STRIPE_PRICE_STARTER"),
     DEALER: Plan(DEALER, "Dealer", 1500, "$99 a month", "STRIPE_PRICE_DEALER"),
+    # Not offered any more; kept so a business already on it keeps working.
+    RESTAURANT: Plan(RESTAURANT, "Restaurant", 300, "$29 a month", "STRIPE_PRICE_RESTAURANT"),
 }
-PAID = (RESTAURANT, DEALER)
+PAID = (STARTER, DEALER, RESTAURANT)
+OFFERED = (STARTER, DEALER)          # the plans the billing page sells, smallest first
 PLAN_CHOICES = [(p.key, p.name) for p in PLANS.values()]
+
+# A paid plan keeps reading past its monthly tags, so a busy month never leaves gaps in the
+# receiving log; the business is asked to move up instead. Reading stops only at this multiple
+# of the plan's tags, which bounds the reading bill.
+PAID_CEILING = 2
+
+
+def plan_for_price(price_id):
+    """The plan key a Stripe price ID belongs to, or None."""
+    for plan in PLANS.values():
+        if price_id and plan.stripe_price == price_id:
+            return plan.key
+    return None
 
 # Subscription states in which a paid plan's allowance applies.
 ACTIVE_STATUSES = ("active", "trialing", "past_due")
@@ -67,5 +85,22 @@ def tags_this_month(company):
     return TagScan.objects.filter(company=company, created_at__gte=month_start()).count()
 
 
+def ceiling(plan):
+    """The most tags a month that will be read on this plan."""
+    return plan.monthly_tags * (PAID_CEILING if plan.key in PAID else 1)
+
+
 def remaining(company):
-    return max(0, plan_for(company).monthly_tags - tags_this_month(company))
+    """Tags that can still be read this month before reading stops."""
+    return max(0, ceiling(plan_for(company)) - tags_this_month(company))
+
+
+def included_left(company):
+    """Tags left in the plan's monthly amount (negative once past it)."""
+    return plan_for(company).monthly_tags - tags_this_month(company)
+
+
+def next_plan(plan):
+    """The offered plan above this one, or None."""
+    sizes = [PLANS[k] for k in OFFERED if PLANS[k].monthly_tags > plan.monthly_tags]
+    return min(sizes, key=lambda p: p.monthly_tags) if sizes else None

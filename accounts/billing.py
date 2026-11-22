@@ -17,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .models import Company
-from .plans import PAID, PLANS, plan_for, tags_this_month
+from .plans import ACTIVE_STATUSES, OFFERED, PAID, PLANS, plan_for, plan_for_price, tags_this_month
 from .views import company_required, needs_card
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,32 @@ def trial_days(company):
     return 0 if company.stripe_subscription_id else settings.TRIAL_DAYS
 
 
+def _subscribed(company):
+    """True while the business has a running Stripe subscription (trial included)."""
+    return bool(company.stripe_subscription_id) and company.subscription_status in ACTIVE_STATUSES
+
+
+def _change_plan(request, company, plan):
+    """Move a running subscription to another plan's price: no second subscription, no second
+    trial. The difference for the rest of the month is added to the next bill."""
+    try:
+        sub = _plain(client().v1.subscriptions.retrieve(company.stripe_subscription_id))
+        item = sub["items"]["data"][0]["id"]
+        updated = client().v1.subscriptions.update(company.stripe_subscription_id, params={
+            "items": [{"id": item, "price": plan.stripe_price}],
+            "proration_behavior": "create_prorations",
+            "metadata": {**(sub.get("metadata") or {}), "plan": plan.key},
+        })
+    except (stripe.StripeError, KeyError, IndexError):
+        logger.exception("Changing plan failed for company %s", company.pk)
+        messages.error(request, "The plan could not be changed. Try again in a minute.")
+        return redirect("billing")
+    _apply_subscription(updated)
+    messages.success(request, f"You are now on the {plan.name} plan: {plan.price_label}, "
+                              f"up to {plan.monthly_tags:,} tags a month.")
+    return redirect("billing")
+
+
 @company_required(allow_unpaid=True)
 def billing_page(request):
     company = request.company
@@ -48,11 +74,13 @@ def billing_page(request):
         "company": company,
         "plan": plan,
         "used": tags_this_month(company),
-        # Only plans that can be bought (have a Stripe price), and whatever plan is current.
-        # There is no free plan to choose: a card is needed to start, with a free trial first.
-        "plans": [PLANS[k] for k in PAID if PLANS[k].stripe_price or k == plan.key or not enabled()],
+        # The plans on sale that have a Stripe price, plus whatever plan is current. There is no
+        # free plan to choose: a card is needed to start, with a free trial first.
+        "plans": [PLANS[k] for k in PAID
+                  if (k in OFFERED and (PLANS[k].stripe_price or not enabled())) or k == plan.key],
         "needs_card": needs_card(request.user, company),
         "trial_days": trial_days(company),
+        "subscribed": _subscribed(company),
         "enabled": enabled(),
         "charging": settings.CHARGING_ENABLED,
     })
@@ -62,10 +90,14 @@ def billing_page(request):
 @require_POST
 def checkout(request):
     plan = PLANS.get(request.POST.get("plan", ""))
-    if not settings.CHARGING_ENABLED or not enabled() or not plan or plan.key not in PAID or not plan.stripe_price:
+    if not settings.CHARGING_ENABLED or not enabled() or not plan or plan.key not in OFFERED or not plan.stripe_price:
         messages.error(request, "That plan cannot be bought online yet.")
         return redirect("billing")
     company = request.company
+    if _subscribed(company):
+        if company.plan == plan.key:
+            return redirect("billing")
+        return _change_plan(request, company, plan)
     params = {
         "mode": "subscription",
         "line_items": [{"price": plan.stripe_price, "quantity": 1}],
@@ -125,7 +157,11 @@ def _apply_subscription(sub):
     if company is None:
         logger.warning("Stripe subscription %s matches no company", sub["id"])
         return
-    plan_key = metadata.get("plan")
+    # The price decides the plan (it stays right if the plan is changed in Stripe itself); the
+    # metadata written at checkout is the fallback.
+    items = (sub.get("items") or {}).get("data") or [{}]
+    price = items[0].get("price")
+    plan_key = plan_for_price(price.get("id") if isinstance(price, dict) else price) or metadata.get("plan")
     company.stripe_subscription_id = sub["id"]
     company.stripe_customer_id = sub.get("customer") or company.stripe_customer_id
     company.subscription_status = sub.get("status", "")

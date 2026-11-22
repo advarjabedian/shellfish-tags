@@ -68,9 +68,10 @@ def upload(request):
             over = len(photos) - allowance
             messages.warning(
                 request,
-                f"{over} photo{'s' if over != 1 else ''} not read: this month's allowance "
-                f"({plans.plan_for(request.company).monthly_tags} tags) is used up. "
-                + ("See Plan and billing." if settings.CHARGING_ENABLED else "Get in touch and we will raise it."),
+                f"{over} photo{'s' if over != 1 else ''} not read: no more tags can be read this month "
+                f"({plans.ceiling(plans.plan_for(request.company)):,} at most on this plan). "
+                + ("Move to a larger plan under Plan and billing." if settings.CHARGING_ENABLED
+                   else "Get in touch and we will raise it."),
             )
             photos = photos[:allowance]
         for photo in photos:
@@ -102,10 +103,13 @@ def upload(request):
             return redirect("tags:scan", pk=created[0].pk)
         if created:
             return redirect("tags:batch", batch=batch)
+    plan = plans.plan_for(request.company)
     return render(request, "tags/upload.html", {
         "form": form,
         "allowance": allowance,
-        "plan": plans.plan_for(request.company),
+        "included_left": plans.included_left(request.company),
+        "plan": plan,
+        "next_plan": plans.next_plan(plan) if settings.CHARGING_ENABLED else None,
     })
 
 

@@ -37,12 +37,13 @@
     <span class="t">{{ p.price_label }} · {{ p.monthly_tags }} tags a month</span>
     {% if p.key != "free" and p.key != plan.key and enabled and p.stripe_price %}
     <form method="post" action="{% url 'billing_checkout' %}" style="margin-top:.6rem">{% csrf_token %}
-      <input type="hidden" name="plan" value="{{ p.key }}"><button class="btn small">{% if needs_card and trial_days %}Start {{ trial_days }} days free{% else %}Choose{% endif %}</button></form>
+      <input type="hidden" name="plan" value="{{ p.key }}"><button class="btn small">{% if needs_card and trial_days %}Start {{ trial_days }} days free{% elif subscribed %}Move to {{ p.name }}{% else %}Choose{% endif %}</button></form>
     {% elif p.key == plan.key %}<div class="muted" style="margin-top:.6rem">Your plan</div>{% endif %}
   </div>
   {% endfor %}
 </div>
 {% if not enabled %}<p class="muted">Online payment is not set up yet. To change plans, contact us.</p>{% endif %}
+<p class="muted">Both plans do everything. A busy month never stops your tags being read: past your plan's tags they are still read, and you are asked to move up.{% if subscribed %} Moving plans changes your next bill by the difference for the rest of the month.{% endif %}</p>
 {% if not trial_days %}<p class="muted">The first month of a paid plan is refunded in full if you ask.</p>{% endif %}
 {% endif %}
 

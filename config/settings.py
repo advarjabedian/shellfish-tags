@@ -197,8 +197,10 @@ DEMO_SCANS_PER_NETWORK_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_NETWORK_PER_
 DEMO_SCANS_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_DAY", "150"))
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
-STRIPE_PRICE_RESTAURANT = os.environ.get("STRIPE_PRICE_RESTAURANT", "")
+STRIPE_PRICE_RESTAURANT = os.environ.get("STRIPE_PRICE_RESTAURANT", "")   # no longer offered
 STRIPE_PRICE_DEALER = os.environ.get("STRIPE_PRICE_DEALER", "")
+# Starter, $49 a month (live price; price IDs are not secret, they appear in every checkout).
+STRIPE_PRICE_STARTER = os.environ.get("STRIPE_PRICE_STARTER", "price_1UeQJPEZblqI44z0n21ipvJ6")
 
 # --- Email ----------------------------------------------------------------------------------
 # Without EMAIL_HOST, mail is printed to the console (local work) instead of sent.

@@ -62,14 +62,28 @@ class AllowanceTests(TestCase):
         self.assertEqual(TagScan.objects.count(), 25)
         self.assertContains(response, "5 photos not read")
         self.assertEqual(plans.remaining(self.company), 0)
-        self.assertContains(self.client.get(reverse("tags:upload")), "used up")
+        self.assertContains(self.client.get(reverse("tags:upload")), "No more tags can be read this month")
+
+    def test_a_paid_plan_keeps_reading_past_its_tags_up_to_twice_them(self):
+        small = plans.Plan(plans.STARTER, "Starter", 2, "$49 a month", "STRIPE_PRICE_STARTER")
+        self.company.plan = plans.STARTER
+        self.company.save()
+        with mock.patch.dict(plans.PLANS, {plans.STARTER: small}):
+            self.upload(photos(3))
+            self.assertEqual(TagScan.objects.count(), 3)
+            page = self.client.get(reverse("tags:upload"))
+            self.assertContains(page, "past the 2 tags on the Starter plan")
+            self.assertContains(page, "move to Dealer")
+            response = self.upload(photos(3, start=3))
+            self.assertEqual(TagScan.objects.count(), 4)
+            self.assertContains(response, "2 photos not read")
 
     def test_a_paid_plan_reads_more_and_a_lapsed_one_falls_back_to_free(self):
         self.company.plan = plans.DEALER
         self.company.stripe_subscription_id = "sub_1"
         self.company.subscription_status = "active"
         self.company.save()
-        self.assertEqual(plans.remaining(self.company), 1500)
+        self.assertEqual(plans.included_left(self.company), 1500)
         self.company.subscription_status = "canceled"
         self.assertEqual(plans.plan_for(self.company).key, plans.FREE)
 
@@ -110,7 +124,8 @@ class AllowanceTests(TestCase):
 
 
 @override_settings(CHARGING_ENABLED=True, STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_x",
-                   STRIPE_PRICE_DEALER="price_dealer", STRIPE_PRICE_RESTAURANT="price_rest")
+                   STRIPE_PRICE_DEALER="price_dealer", STRIPE_PRICE_RESTAURANT="price_rest",
+                   STRIPE_PRICE_STARTER="price_starter")
 class StripeTests(TestCase):
     def setUp(self):
         self.user, self.company = make_login()
@@ -160,6 +175,45 @@ class StripeTests(TestCase):
         params = fake.v1.checkout.sessions.create.call_args.kwargs["params"]
         self.assertNotIn("trial_period_days", params["subscription_data"])
 
+    def test_two_plans_are_on_sale(self):
+        page = self.client.get(reverse("billing"))
+        self.assertContains(page, "Starter")
+        self.assertContains(page, "$49 a month")
+        self.assertContains(page, "$99 a month")
+        self.assertNotContains(page, "$29 a month")
+        response = self.client.post(reverse("billing_checkout"), {"plan": "restaurant"}, follow=True)
+        self.assertContains(response, "cannot be bought online")
+
+    def test_moving_up_changes_the_running_subscription_instead_of_starting_another(self):
+        self.company.plan, self.company.stripe_subscription_id = plans.STARTER, "sub_1"
+        self.company.subscription_status = "trialing"
+        self.company.save()
+        fake = mock.MagicMock()
+        fake.v1.subscriptions.retrieve.return_value = {
+            "id": "sub_1", "metadata": {"company_id": str(self.company.pk), "plan": "starter"},
+            "items": {"data": [{"id": "si_1", "price": {"id": "price_starter"}}]}}
+        fake.v1.subscriptions.update.return_value = {
+            "id": "sub_1", "customer": "cus_1", "status": "trialing",
+            "metadata": {"company_id": str(self.company.pk), "plan": "dealer"},
+            "items": {"data": [{"id": "si_1", "price": {"id": "price_dealer"}, "current_period_end": 1798761600}]}}
+        with mock.patch("accounts.billing.client", return_value=fake):
+            page = self.client.post(reverse("billing_checkout"), {"plan": "dealer"}, follow=True)
+        fake.v1.checkout.sessions.create.assert_not_called()
+        args = fake.v1.subscriptions.update.call_args
+        self.assertEqual(args.args[0], "sub_1")
+        self.assertEqual(args.kwargs["params"]["items"], [{"id": "si_1", "price": "price_dealer"}])
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.plan, plans.DEALER)
+        self.assertContains(page, "You are now on the Dealer plan")
+
+    def test_the_plan_follows_the_subscription_price(self):
+        from accounts.billing import _apply_subscription
+        _apply_subscription({"id": "sub_7", "customer": "cus_7", "status": "active",
+                             "metadata": {"company_id": str(self.company.pk), "plan": "dealer"},
+                             "items": {"data": [{"price": {"id": "price_starter"}}]}})
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.plan, plans.STARTER)
+
     def test_an_unknown_plan_is_refused(self):
         response = self.client.post(reverse("billing_checkout"), {"plan": "free"}, follow=True)
         self.assertContains(response, "cannot be bought online")
@@ -183,7 +237,7 @@ class StripeTests(TestCase):
         self.assertEqual((self.company.plan, self.company.subscription_status), ("dealer", "active"))
         self.assertEqual(self.company.stripe_customer_id, "cus_9")
         self.assertIsNotNone(self.company.current_period_end)
-        self.assertEqual(plans.remaining(self.company), 1500)
+        self.assertEqual(plans.included_left(self.company), 1500)
 
     def test_a_cancelled_subscription_returns_the_company_to_free(self):
         Company.objects.filter(pk=self.company.pk).update(plan="dealer", stripe_subscription_id="sub_9",
