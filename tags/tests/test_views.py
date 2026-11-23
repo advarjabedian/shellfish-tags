@@ -113,6 +113,13 @@ class UploadTests(AppTestCase):
         self.assertEqual(TagScan.objects.count(), 1)
         self.assertContains(response, "already uploaded")
 
+    def test_staff_can_read_the_same_photo_again(self):
+        self.user.is_staff = True
+        self.user.save()
+        self.upload()
+        self.upload()
+        self.assertEqual(TagScan.objects.count(), 2)
+
     def test_several_photos_make_several_tags(self):
         photos = [upload_file((10, 10, 10), "a.jpg"), upload_file((90, 90, 90), "b.jpg")]
         response = self.client.post(reverse("tags:upload"), {"photos": photos, "received_on": "2026-11-20"})

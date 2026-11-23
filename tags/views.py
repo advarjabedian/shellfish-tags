@@ -78,8 +78,8 @@ def upload(request):
         for photo in photos:
             data = photo.read()
             digest = hashlib.sha256(data).hexdigest()
-            existing = _scans(request).filter(photo_sha256=digest).first()
-            if existing:
+            # Staff may read the same photo again (demos); customers are kept from logging a tag twice.
+            if not unlimited and _scans(request).filter(photo_sha256=digest).exists():
                 skipped.append((photo.name, "this photo was already uploaded"))
                 continue
             try:
