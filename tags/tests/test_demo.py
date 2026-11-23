@@ -94,3 +94,10 @@ class FrontPageTests(TestCase):
             response = self.client.post(reverse("try"), {"photo": photo()})
         self.assertContains(response, "The reader is busy")
         self.assertFalse(DemoScan.objects.get().read_ok)
+
+    def test_several_photos_are_read_at_once_and_can_be_exported(self):
+        response = self.client.post(reverse("try"), {"photo": [photo(), photo()]})
+        self.assertContains(response, "Tag 2 of 2")
+        self.assertContains(response, "SAMPLE Oysters", count=2)
+        self.assertContains(response, "Export to Excel")
+        self.assertEqual(DemoScan.objects.filter(read_ok=True).count(), 2)

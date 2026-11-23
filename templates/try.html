@@ -6,8 +6,14 @@
 
   {% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
 
-  {% if result %}
-  <div class="try-result">
+  {% if note %}<ul class="messages"><li class="warning">{{ note }}</li></ul>{% endif %}
+  {% if results %}
+  {% for result in results %}
+  {% if results|length > 1 %}<h2 class="try-name">Tag {{ forloop.counter }} of {{ results|length }} <span class="muted small">{{ result.name }}</span></h2>{% endif %}
+  {% if result.error %}
+  <ul class="messages"><li class="error">{{ result.name }}: {{ result.error }}</li></ul>
+  {% else %}
+  <div class="try-result" data-name="{{ result.name }}">
     <div class="photo"><img src="{{ result.photo }}" alt="The tag photo you scanned"></div>
     <div>
       {% if result.doubts %}
@@ -23,11 +29,44 @@
         {% endfor %}
         {% if result.other_text %}<tr><td class="muted">Other writing</td><td>{{ result.other_text }}</td></tr>{% endif %}
       </table></div>
-      <p class="muted small">This photo was not saved. With an account every tag is kept with its photo, in a receiving log you can search and export.</p>
+      {% if forloop.last %}<p class="muted small">{% if results|length > 1 %}These photos were{% else %}This photo was{% endif %} not saved. With an account every tag is kept with its photo, in a receiving log you can search and export.</p>{% endif %}
     </div>
   </div>
-  <div class="hero-actions"><a class="btn big" href="{% url 'signup' %}">Create an account</a></div>
-  {% if left %}<p class="muted">Or try another tag:</p>{% endif %}
+  {% endif %}
+  {% endfor %}
+  <div class="hero-actions">
+    <button type="button" class="btn big secondary" id="export-excel">Export to Excel</button>
+    <a class="btn big" href="{% url 'signup' %}">Create an account</a>
+  </div>
+  <script>
+  // Free scans are not stored, so the file is built here from the tables on the page.
+  document.getElementById("export-excel").addEventListener("click", function () {
+    var tags = [], labels = ["File", "Tag type"];
+    document.querySelectorAll(".try-result").forEach(function (box) {
+      var tag = {"File": box.dataset.name || ""};
+      var th = box.querySelector("th");
+      tag["Tag type"] = th ? th.textContent.trim() : "";
+      box.querySelectorAll("tr").forEach(function (tr) {
+        var td = tr.querySelectorAll("td");
+        if (td.length !== 2) return;
+        var label = td[0].textContent.trim(), cell = td[1].cloneNode(true);
+        cell.querySelectorAll(".flag").forEach(function (f) { f.remove(); });
+        if (labels.indexOf(label) < 0) labels.push(label);
+        tag[label] = cell.textContent.trim();
+      });
+      tags.push(tag);
+    });
+    function q(v) { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var lines = [labels.map(q).join(",")];
+    tags.forEach(function (t) { lines.push(labels.map(function (l) { return q(t[l]); }).join(",")); });
+    var blob = new Blob(["\ufeff" + lines.join("\r\n")], {type: "text/csv;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "shellfish-tags.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  </script>
+  {% if left %}<p class="muted">Or try more tags:</p>{% endif %}
   {% endif %}
 
   {% include "_scan_form.html" %}

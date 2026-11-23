@@ -8,6 +8,7 @@ The photo is read, shown back with what was read, and dropped.
 import base64
 import hashlib
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
@@ -85,45 +86,76 @@ def _result(reading, jpeg):
     }
 
 
+# At most this many photos are read from one "Choose photos" pick; they are read side by side.
+MAX_PHOTOS_AT_ONCE = 10
+
+
+def _read_one(item):
+    try:
+        item["reading"] = reader.read(item["data"])
+    except reader.ReaderError as exc:
+        item["error"] = str(exc)
+    except Exception:
+        logger.exception("Free scan failed")
+        item["error"] = "Something went wrong while reading this photo. Try another."
+
+
 def try_scan(request):
     context = {"left": _left(request), "busy": _busy(request), "trial_days": settings.TRIAL_DAYS}
     if request.method != "POST":
         return render(request, "try.html", context)
 
-    # The page has a camera input and a choose-a-photo input; only the one used carries a file.
-    photo = next((f for f in request.FILES.getlist("photo") if f and f.size), None)
+    # The page has a camera input and a choose-photos input; only the one used carries files.
+    photos = [f for f in request.FILES.getlist("photo") if f and f.size]
     if context["left"] <= 0 or context["busy"]:
         return render(request, "try.html", context)
-    if not photo:
+    if not photos:
         context["error"] = "Take or choose a photo of a tag first."
         return render(request, "try.html", context)
-    if photo.size > settings.MAX_TAG_PHOTO_BYTES:
-        context["error"] = "That photo is too large (over 25 MB)."
-        return render(request, "try.html", context)
+    allowed = MAX_PHOTOS_AT_ONCE if _unlimited(request) else min(MAX_PHOTOS_AT_ONCE, context["left"])
+    if len(photos) > allowed:
+        context["note"] = f"Only the first {allowed} photos were read."
+        photos = photos[:allowed]
 
-    data = photo.read()
-    try:
-        jpeg, _w, _h = prepare(data)
-    except NotAnImage as exc:
-        context["error"] = str(exc)
-        return render(request, "try.html", context)
+    items = []
+    for photo in photos:
+        item = {"name": photo.name}
+        items.append(item)
+        if photo.size > settings.MAX_TAG_PHOTO_BYTES:
+            item["error"] = "That photo is too large (over 25 MB)."
+            continue
+        data = photo.read()
+        try:
+            item["jpeg"], _w, _h = prepare(data)
+        except NotAnImage as exc:
+            item["error"] = str(exc)
+            continue
+        item["data"] = data
 
+    to_read = [i for i in items if "data" in i]
     # Staff demos are not counted, so they never use up the scans of the network they are on.
-    record = None
     if not _unlimited(request):
-        record = DemoScan.objects.create(network=_network(request))
-        request.session[SESSION_KEY] = request.session.get(SESSION_KEY, 0) + 1
-    try:
-        reading = reader.read(data)
-    except reader.ReaderError as exc:
-        context["error"] = str(exc)
-    except Exception:
-        logger.exception("Free scan failed")
-        context["error"] = "Something went wrong while reading this photo. Try another."
+        for item in to_read:
+            item["record"] = DemoScan.objects.create(network=_network(request))
+        request.session[SESSION_KEY] = request.session.get(SESSION_KEY, 0) + len(to_read)
+    if len(to_read) == 1:
+        _read_one(to_read[0])
+    elif to_read:
+        with ThreadPoolExecutor(max_workers=len(to_read)) as pool:
+            list(pool.map(_read_one, to_read))
+
+    results = []
+    for item in items:
+        if "reading" in item:
+            if item.get("record"):
+                item["record"].read_ok = True
+                item["record"].save(update_fields=["read_ok"])
+            results.append({**_result(item["reading"], item["jpeg"]), "name": item["name"]})
+        else:
+            results.append({"name": item["name"], "error": item.get("error", "")})
+    if len(results) == 1 and results[0].get("error"):
+        context["error"] = results[0]["error"]
     else:
-        if record:
-            record.read_ok = True
-            record.save(update_fields=["read_ok"])
-        context["result"] = _result(reading, jpeg)
+        context["results"] = results
     context["left"] = _left(request)
     return render(request, "try.html", context)

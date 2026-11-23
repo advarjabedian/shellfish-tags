@@ -3,24 +3,25 @@
 {% elif left %}
 <form class="scan-form" method="post" action="{% url 'try' %}" enctype="multipart/form-data" id="scan-form">{% csrf_token %}
   <input type="file" name="photo" id="scan-camera" accept="image/*" capture="environment" hidden>
-  <input type="file" name="photo" id="scan-choose" accept="image/*" hidden>
+  <input type="file" name="photo" id="scan-choose" accept="image/*" multiple hidden>
   <div class="hero-actions">
     <label class="btn big" for="scan-camera">Take a photo</label>
-    <label class="btn big secondary" for="scan-choose">Choose a photo</label>
+    <label class="btn big secondary" for="scan-choose">Choose photos</label>
   </div>
   <div class="reading-hint">
     <p class="free-line">{{ left }} free scan{{ left|pluralize }}, no account needed</p>
     <p class="muted small">One tag per photo. It is read, shown to you and not kept.</p>
   </div>
   <div class="reading" hidden role="status" aria-live="polite">
-    <div class="reading-box"><span class="spinner big"></span><p><strong>Reading your tag…</strong></p>
+    <div class="reading-box"><span class="spinner big"></span><p><strong class="reading-title">Reading your tag…</strong></p>
       <p class="muted small">Sending the photo and reading it usually takes 10 to 20 seconds. Keep this page open.</p></div>
   </div>
 </form>
 <script>
 (function () {
   var form = document.getElementById("scan-form");
-  function send() {
+  function send(count) {
+    if (count > 1) form.querySelector(".reading-title").textContent = "Reading " + count + " tags…";
     form.querySelector(".reading").hidden = false;
     form.querySelector(".hero-actions").hidden = true;
     form.querySelector(".reading-hint").hidden = true;
@@ -37,7 +38,7 @@
   });
   ["scan-camera", "scan-choose"].forEach(function (id) {
     var input = document.getElementById(id);
-    input.addEventListener("change", function () { if (input.files.length) send(); });
+    input.addEventListener("change", function () { if (input.files.length) send(input.files.length); });
   });
 })();
 </script>
