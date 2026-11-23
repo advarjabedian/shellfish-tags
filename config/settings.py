@@ -188,8 +188,8 @@ TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "30"))
 
 # Free scans on the front page for people not signed in: one photo at a time, nothing stored.
 # Each is a paid read (about 2 cents), so they are capped per browser, per network and per day.
-DEMO_SCANS_PER_BROWSER = int(os.environ.get("DEMO_SCANS_PER_BROWSER", "3"))
-DEMO_SCANS_PER_NETWORK_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_NETWORK_PER_DAY", "12"))
+DEMO_SCANS_PER_BROWSER = int(os.environ.get("DEMO_SCANS_PER_BROWSER", "30"))
+DEMO_SCANS_PER_NETWORK_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_NETWORK_PER_DAY", "60"))
 DEMO_SCANS_PER_DAY = int(os.environ.get("DEMO_SCANS_PER_DAY", "150"))
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")

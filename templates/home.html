@@ -26,6 +26,8 @@
   {% include "_scan_form.html" %}
 </section>
 
+{% comment %}Pricing hidden for the Blue Trace demo (23 Nov 2026); restore after.{% endcomment %}
+{% if False %}
 <section class="tiers">
   <div class="tier">
     <span class="tier-name">Starter</span>
@@ -38,6 +40,7 @@
     <span class="tier-amount">1,500 scans / month</span>
   </div>
 </section>
+{% endif %}
 <div class="hero-actions bottom-cta">
   <a class="btn big" href="{% url 'signup' %}">Create an account</a>
 </div>

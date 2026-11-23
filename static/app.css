@@ -171,7 +171,8 @@ details.card summary { cursor: pointer; }
   .showcase-arrow { flex-direction: column; gap: .2rem; }
   .showcase-arrow span[aria-hidden] { font-size: 2.4rem; transform: none; }
   .tag-photo { transform: rotate(-1.5deg); }
-  .try-result { grid-template-columns: minmax(260px, 2fr) 3fr; align-items: start; }
+  .try-result { grid-template-columns: minmax(300px, 3fr) 2fr; align-items: start; }
+  .try-result .photo { position: sticky; top: 1rem; }
 }
 @media (max-width: 380px) {
   main { padding: .75rem; }
