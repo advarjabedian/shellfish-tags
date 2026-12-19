@@ -1,5 +1,6 @@
 """Settings for the shellfish tag app. Everything deployment-specific comes from the environment."""
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -54,8 +55,12 @@ INSTALLED_APPS = [
     "tags",
     "recalls",
     "watch",
-    "leads",
 ]
+# The sales funnel (leads/) is the founder's own tool and is left out of the public copy of the
+# code; the app runs the same without it.
+LEADS_ENABLED = importlib.util.find_spec("leads") is not None
+if LEADS_ENABLED:
+    INSTALLED_APPS.append("leads")
 
 MIDDLEWARE = [
     "config.health.HealthCheckMiddleware",   # first: answers the host's health check, see health.py
@@ -101,6 +106,11 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# Sign-in goes through a backend that refuses further attempts after repeated failures.
+AUTHENTICATION_BACKENDS = ["accounts.throttle.ThrottledModelBackend"]
+# The admin lives at a path set per deployment, so it is not where every scanner looks.
+ADMIN_URL = os.environ.get("ADMIN_URL", "admin/").strip("/") + "/"
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "tags:dashboard"
@@ -160,6 +170,8 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    # Browsers that have visited once refuse plain http for a year.
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", str(365 * 24 * 3600)))
 
 # --- The tag reader -------------------------------------------------------------------------
 
@@ -185,6 +197,8 @@ MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
 # the first charge comes after this many free days (one trial per business). Staff are never
 # asked for a card and have no monthly limit, so the founder can demo freely.
 TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "30"))
+# Tags a business can have read while in its free trial (no card charged yet).
+TRIAL_TAG_LIMIT = int(os.environ.get("TRIAL_TAG_LIMIT", "300"))
 
 # Free scans on the front page for people not signed in: one photo at a time, nothing stored.
 # Each is a paid read (about 2 cents), so they are capped per browser, per network and per day.

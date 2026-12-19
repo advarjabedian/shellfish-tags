@@ -83,6 +83,10 @@ class Subscriber(models.Model):
     last_alert_at = models.DateTimeField(null=True, blank=True)
     last_digest_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=200, blank=True, help_text="What kind of business, if they said.")
+    # States asked for on the sign-up form; they take effect only when the link in the email is
+    # clicked, so nobody can change (or restart) another person's alerts by typing their address.
+    pending_states = models.CharField(max_length=60, blank=True)
+    confirmation_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -93,6 +97,10 @@ class Subscriber(models.Model):
     @property
     def state_list(self):
         return [s for s in self.states.split(",") if s]
+
+    @property
+    def pending_state_list(self):
+        return [s for s in self.pending_states.split(",") if s]
 
     @property
     def active(self):

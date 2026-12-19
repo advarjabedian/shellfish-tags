@@ -71,7 +71,8 @@ def upload(request):
             messages.warning(
                 request,
                 f"{over} photo{'s' if over != 1 else ''} not read: no more tags can be read this month "
-                f"({plans.ceiling(plans.plan_for(request.company)):,} at most on this plan). "
+                f"({plans.limit(request.company):,} at most on this plan"
+                + (" during the free trial" if request.company.subscription_status == "trialing" else "") + "). "
                 + "Move to a larger plan under Plan and billing.",
             )
             photos = photos[:allowance]
@@ -130,6 +131,10 @@ def batch_detail(request, batch):
     })
 
 
+# Each "Read again" is a paid read; customers get this many per tag.
+MAX_REREADS = 3
+
+
 @company_required
 def scan_detail(request, pk):
     scan = _scan(request, pk)
@@ -141,8 +146,13 @@ def scan_detail(request, pk):
             messages.success(request, "The tag was deleted.")
             return redirect("tags:log")
         if action == "reread":
+            if scan.rereads >= MAX_REREADS and not request.user.is_staff:
+                messages.warning(request, f"This tag has already been read again {MAX_REREADS} times. "
+                                          "Type in anything the reader missed.")
+                return redirect("tags:scan", pk=scan.pk)
             scan.status, scan.error, scan.auto_confirmed = TagScan.WAITING, "", False
-            scan.save(update_fields=["status", "error", "auto_confirmed"])
+            scan.rereads += 1
+            scan.save(update_fields=["status", "error", "auto_confirmed", "rereads"])
             jobs.run(jobs.read_scan, scan.pk)
             return redirect("tags:scan", pk=scan.pk)
         form = ScanForm(request.POST, instance=scan)

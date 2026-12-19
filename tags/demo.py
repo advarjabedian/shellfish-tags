@@ -15,6 +15,8 @@ from django.conf import settings
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from config.client import client_address
+
 from . import reader
 from .models import DemoScan, TagScan
 from .reader import fields as tag_fields
@@ -33,10 +35,8 @@ def home(request):
 
 
 def _network(request):
-    # Render puts the visitor's address first in X-Forwarded-For. Only a hash is kept.
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    address = forwarded.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")
-    return hashlib.sha256(f"{settings.SECRET_KEY}:{address}".encode()).hexdigest()
+    # Only a hash of the address is kept.
+    return hashlib.sha256(f"{settings.SECRET_KEY}:{client_address(request)}".encode()).hexdigest()
 
 
 def _unlimited(request):
@@ -87,7 +87,25 @@ def _result(reading, jpeg):
 
 
 # At most this many photos are read from one "Choose photos" pick; they are read side by side.
+# Visitors get fewer than staff, so one request cannot hold the server's workers for long.
 MAX_PHOTOS_AT_ONCE = 10
+MAX_PHOTOS_AT_ONCE_VISITOR = 3
+
+
+def _reserve(request, n):
+    """Count n free scans before they are read, and return the DemoScan rows allowed to go ahead.
+
+    The rows are written first and the caps checked after, so two requests arriving together
+    cannot both slip under a cap: whichever pushed the count over gives its rows back."""
+    network = _network(request)
+    rows = [DemoScan.objects.create(network=network) for _ in range(n)]
+    recent = DemoScan.objects.filter(created_at__gte=timezone.now() - timedelta(days=1))
+    over = max(recent.count() - settings.DEMO_SCANS_PER_DAY,
+               recent.filter(network=network).count() - settings.DEMO_SCANS_PER_NETWORK_PER_DAY, 0)
+    if over:
+        give_back, rows = rows[max(0, len(rows) - over):], rows[:max(0, len(rows) - over)]
+        DemoScan.objects.filter(pk__in=[r.pk for r in give_back]).delete()
+    return rows
 
 
 def _read_one(item):
@@ -105,14 +123,16 @@ def try_scan(request):
     if request.method != "POST":
         return render(request, "try.html", context)
 
-    # The page has a camera input and a choose-photos input; only the one used carries files.
-    photos = [f for f in request.FILES.getlist("photo") if f and f.size]
+    # The limits are checked before the upload is touched, so a refused visitor's files are never
+    # read off the request.
     if context["left"] <= 0 or context["busy"]:
         return render(request, "try.html", context)
+    # The page has a camera input and a choose-photos input; only the one used carries files.
+    photos = [f for f in request.FILES.getlist("photo") if f and f.size]
     if not photos:
         context["error"] = "Take or choose a photo of a tag first."
         return render(request, "try.html", context)
-    allowed = MAX_PHOTOS_AT_ONCE if _unlimited(request) else min(MAX_PHOTOS_AT_ONCE, context["left"])
+    allowed = MAX_PHOTOS_AT_ONCE if _unlimited(request) else min(MAX_PHOTOS_AT_ONCE_VISITOR, context["left"])
     if len(photos) > allowed:
         context["note"] = f"Only the first {allowed} photos were read."
         photos = photos[:allowed]
@@ -124,19 +144,24 @@ def try_scan(request):
         if photo.size > settings.MAX_TAG_PHOTO_BYTES:
             item["error"] = "That photo is too large (over 25 MB)."
             continue
-        data = photo.read()
         try:
-            item["jpeg"], _w, _h = prepare(data)
+            item["jpeg"], _w, _h = prepare(photo.read())
         except NotAnImage as exc:
             item["error"] = str(exc)
             continue
-        item["data"] = data
+        # The reader gets the small upright copy, never the original upload.
+        item["data"] = item["jpeg"]
 
     to_read = [i for i in items if "data" in i]
     # Staff demos are not counted, so they never use up the scans of the network they are on.
     if not _unlimited(request):
-        for item in to_read:
-            item["record"] = DemoScan.objects.create(network=_network(request))
+        records = _reserve(request, len(to_read))
+        for item, record in zip(to_read, records):
+            item["record"] = record
+        for item in to_read[len(records):]:
+            del item["data"]
+            item["error"] = "The free scans are used up for today."
+        to_read = to_read[:len(records)]
         request.session[SESSION_KEY] = request.session.get(SESSION_KEY, 0) + len(to_read)
     if len(to_read) == 1:
         _read_one(to_read[0])

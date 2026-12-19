@@ -195,7 +195,10 @@ def webhook(request):
             company.save(update_fields=["stripe_customer_id"])
         if obj.get("subscription"):
             _apply_subscription(client().v1.subscriptions.retrieve(obj["subscription"]))
-    elif event.type in ("customer.subscription.created", "customer.subscription.updated",
-                        "customer.subscription.deleted"):
-        _apply_subscription(obj)
+    elif event.type == "customer.subscription.deleted":
+        _apply_subscription(obj)            # final: nothing later can follow it
+    elif event.type in ("customer.subscription.created", "customer.subscription.updated"):
+        # Events can arrive out of order; the subscription as Stripe has it now is always right,
+        # where a late "updated" event would write an old status back.
+        _apply_subscription(client().v1.subscriptions.retrieve(obj["id"]))
     return HttpResponse("ok")

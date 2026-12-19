@@ -97,6 +97,8 @@ class TagScan(models.Model):
 
     # True when confirmed without a person: the reader had no doubts and the record passed the checks.
     auto_confirmed = models.BooleanField(default=False)
+    # Each "Read again" is a paid read, so customers get a few per tag (staff are not limited).
+    rereads = models.PositiveSmallIntegerField(default=0)
     confirmed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

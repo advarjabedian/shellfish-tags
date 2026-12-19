@@ -1,6 +1,6 @@
 """Plans, monthly tag allowances and usage.
 
-Prices are working estimates (docs/reports/Business plan.md), set in Stripe; this file only
+Prices are working estimates, set in Stripe; this file only
 knows each plan's name and how many tags it reads a month. A tag counts when its photo is
 uploaded; reading it again is free.
 """
@@ -80,9 +80,20 @@ def ceiling(plan):
     return plan.monthly_tags * (PAID_CEILING if plan.key in PAID else 1)
 
 
+def limit(company):
+    """The most tags this business can have read this month.
+
+    During the free trial no card has been charged yet, and a new business (a new email) gets a
+    new trial, so a trial reads only the plan's own amount, and no more than TRIAL_TAG_LIMIT."""
+    plan = plan_for(company)
+    if company.subscription_status == "trialing":
+        return min(plan.monthly_tags, settings.TRIAL_TAG_LIMIT)
+    return ceiling(plan)
+
+
 def remaining(company):
     """Tags that can still be read this month before reading stops."""
-    return max(0, ceiling(plan_for(company)) - tags_this_month(company))
+    return max(0, limit(company) - tags_this_month(company))
 
 
 def included_left(company):

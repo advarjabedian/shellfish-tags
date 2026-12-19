@@ -294,8 +294,14 @@ class RealStripeEventTests(TestCase):
                                                       "current_period_end": 1798761600}]}}
 
     def test_a_signed_subscription_event_updates_the_plan(self):
-        response = self.signed_post({"id": "evt_1", "object": "event", "type": "customer.subscription.updated",
-                                     "data": {"object": self.subscription()}})
+        # The event's own copy says "past_due"; the subscription fetched from Stripe (now) is "active".
+        current = stripe.Subscription.construct_from(self.subscription(), "rk_test_x")
+        with mock.patch("accounts.billing.client") as fake:
+            fake.return_value.construct_event.side_effect = stripe.StripeClient("rk_test_x").construct_event
+            fake.return_value.v1.subscriptions.retrieve.return_value = current
+            response = self.signed_post({"id": "evt_1", "object": "event", "type": "customer.subscription.updated",
+                                         "data": {"object": self.subscription("past_due")}})
+        fake.return_value.v1.subscriptions.retrieve.assert_called_once_with("sub_r")
         self.assertEqual(response.status_code, 200)
         self.company.refresh_from_db()
         self.assertEqual((self.company.plan, self.company.subscription_status), ("restaurant", "active"))

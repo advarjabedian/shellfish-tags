@@ -146,11 +146,13 @@ class PageTests(TestCase):
                                     follow=True)
         self.assertContains(response, "Check your email")
         sub = Subscriber.objects.get()
-        self.assertEqual((sub.email, sub.state_list, sub.active), ("buyer@example.com", ["FL", "VA"], False))
+        # The states wait for the click in the email; until then nothing is sent.
+        self.assertEqual((sub.email, sub.pending_state_list, sub.active), ("buyer@example.com", ["FL", "VA"], False))
         self.assertIn(f"https://example.test/closures/confirm/{sub.token}/", mail.outbox[0].body)
         self.client.get(reverse("watch:confirm", args=[sub.token]))
         sub.refresh_from_db()
         self.assertTrue(sub.active)
+        self.assertEqual(sub.state_list, ["FL", "VA"])
 
     def test_a_bot_filling_the_hidden_field_is_ignored(self):
         self.client.post(reverse("watch:index"), {"email": "bot@example.com", "states": ["FL"], "website": "x"})

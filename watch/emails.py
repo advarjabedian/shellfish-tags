@@ -64,7 +64,7 @@ def send_confirmation(sub):
     body = (
         "Confirm your shellfish closure alerts\n\n"
         f"Someone (hopefully you) asked to get harvest-area closure alerts for "
-        f"{', '.join(SOURCES[s].name for s in sub.state_list if s in SOURCES)} at this address.\n\n"
+        f"{', '.join(SOURCES[s].name for s in (sub.pending_state_list or sub.state_list) if s in SOURCES)} at this address.\n\n"
         f"Confirm here: {_url('watch:confirm', sub.token)}\n\n"
         "If you did not ask for this, ignore this email and nothing more will be sent.\n"
     )
